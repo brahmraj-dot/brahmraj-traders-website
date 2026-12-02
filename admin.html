@@ -301,7 +301,24 @@ body{background:#eef2fa;color:#122b5c;font-family:Arial,Helvetica,sans-serif}
 .item-match-note{font-size:11px;color:#68788e;margin-top:4px}
 @media print{.gst-item-table{min-width:0}}
 </style>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script></head><body>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script><style id="billing-summary-detail-styles">
+.billing-summary-details{display:grid;gap:18px;margin-top:20px}
+.billing-detail-section{background:#fff;border:1px solid #d9e3ef;border-radius:14px;padding:16px;box-shadow:0 4px 14px rgba(20,50,90,.05)}
+.billing-detail-section h4{margin:0 0 6px;color:#173d70;font-size:18px}
+.billing-detail-section>p{margin:0 0 12px;color:#60738d}
+.billing-detail-table{width:100%;border-collapse:collapse;min-width:760px}
+.billing-detail-table th{background:#173d70;color:#fff;text-align:left;padding:10px}
+.billing-detail-table td{padding:9px 10px;border-bottom:1px solid #e4eaf2;vertical-align:middle}
+.billing-detail-table tr:hover td{background:#f6f9fd}
+.billing-group{border:1px solid #dce5f0;border-radius:10px;margin:10px 0;overflow:hidden;background:#fbfcff}
+.billing-group summary{cursor:pointer;padding:13px 15px;font-weight:700;color:#173d70;display:flex;justify-content:space-between;gap:12px}
+.billing-group summary span{font-weight:600;color:#526b89}
+.billing-group .table-wrap{padding:0 10px 10px;overflow-x:auto}
+.billing-detail-section .table-wrap{overflow-x:auto}
+.edited-pill{display:inline-block;background:#fff0e7;color:#a64b12;border:1px solid #f5c8a9;border-radius:20px;padding:3px 9px;font-size:12px;font-weight:700}
+.edited-section{border-color:#edc59e;background:#fffdfa}
+@media(max-width:700px){.billing-detail-section{padding:10px}.billing-group summary{display:block}.billing-group summary span{display:block;margin-top:5px}}
+</style></head><body>
 <header class="brand-header"><div class="brand-logo-wrap"><img class="brand-logo-img" src="Brahmraj-logo.png" alt="Brahmraj Traders Logo"></div><div class="brand-mark">B</div><div class="brand-name"><strong>Brahmraj</strong><b>Traders</b></div><div class="brand-title"><h1>BRAHMRAJ TRADERS</h1><span>ADMIN DASHBOARD</span></div><div class="brand-user"><span class="user-dot">●</span><span>Admin</span><button id="logout" class="logout-btn" hidden>Logout</button></div></header><div class="wrap"><section id="login" class="card"><h2>Admin Login</h2><form id="loginForm"><label>Email</label><input id="email" type="email" required value="brahmrajtraders@gmail.com"><br><br><label>Password</label><input id="password" type="password" required><br><br><button>Login</button><p id="loginMsg"></p></form></section><main id="app"><div id="saveToast" role="status" aria-live="polite"></div><div class="portal-layout"><aside class="sidebar"><div class="side-label">MAIN MENU</div><nav class="admin-nav" aria-label="Admin management sections">
 <button type="button" data-section="dashboard" class="nav-btn nav-dashboard active"><span class="side-ico"><svg viewBox="0 0 24 24"><path d="m3 10 9-7 9 7v11h-6v-7H9v7H3z"/></svg></span>Dashboard</button>
 <button type="button" data-section="orders" class="nav-btn nav-orders"><span class="side-ico"><svg viewBox="0 0 24 24"><path d="M2 3h2l2.5 13h12L21 7H5M8 20h.01M18 20h.01"/></svg></span>Orders</button>
@@ -343,7 +360,7 @@ body{background:#eef2fa;color:#122b5c;font-family:Arial,Helvetica,sans-serif}
  <div class="fields">
   <label>Bill Type<select id="manualBillType"><option>Regular Bill</option><option>GST Tax Invoice</option><option>Blank Bill</option></select></label>
   <label>Invoice Date (manual)<input type="date" id="manualBillDate" required></label>
-  <label>Customer Name<input id="manualCustomerName" placeholder="Customer name (blank is allowed for Blank Bill)"></label>
+  <label>Customer Name<input id="manualCustomerName" list="billingCustomerChoices" placeholder="Type / select customer name"><datalist id="billingCustomerChoices"></datalist><small class="item-match-note">पहले सेव किए गए Customer का नाम चुनने पर बाकी विवरण अपने-आप भरेंगे।</small></label>
   <label>Mobile Number<input id="manualCustomerMobile" inputmode="numeric" placeholder="Optional"></label>
   <label>Customer GSTIN<input id="manualCustomerGSTIN" placeholder="Optional"></label>
   <label>Order Reference<input id="manualOrderRef" placeholder="Optional / manual bill"></label>
@@ -355,7 +372,7 @@ body{background:#eef2fa;color:#122b5c;font-family:Arial,Helvetica,sans-serif}
   <textarea id="manualBillItems" rows="2" hidden></textarea>
  </div>
  <label style="display:block;margin-top:12px">Notes / Terms<textarea id="manualBillNotes" rows="2" placeholder="Optional notes"></textarea></label>
- <label id="manualEditReasonWrap" style="display:block;margin-top:12px" hidden>Reason for Edit (required)<input id="manualEditReason" placeholder="Why is this bill being changed?"></label>
+ <label id="manualEditReasonWrap" style="display:none;margin-top:12px">Reason for Edit (required)<input id="manualEditReason" placeholder="Why is this bill being changed?"></label>
  <div class="manual-bill-footer"><div id="manualBillStatus" class="status"></div><button type="button" id="saveManualBill">Save Bill</button></div>
 </div>
 
@@ -367,8 +384,9 @@ body{background:#eef2fa;color:#122b5c;font-family:Arial,Helvetica,sans-serif}
 <div id="invoiceMonthList">Loading invoice months…</div><div id="invoiceHistoryList" hidden></div>
 </div>
 <div id="billing-view-summary" class="billing-view" hidden>
-<div class="billing-heading"><div><h3>Sales &amp; Billing Summary</h3><p>Orders और बनाए गए invoices का सारांश।</p></div><button type="button" class="secondary" id="refreshBillingSummary">↻ Refresh Summary</button></div>
+<div class="billing-heading"><div><h3>Sales &amp; Billing Summary</h3><p>सभी Saved Bills की Invoice Number, Month और Customer के अनुसार जानकारी। Edited Bills अलग भी दिखेंगे।</p></div><button type="button" class="secondary" id="refreshBillingSummary">↻ Refresh Summary</button></div>
 <div id="billingSummaryCards" class="billing-summary-grid"></div>
+<div id="billingSummaryDetails" class="billing-summary-details"></div>
 <div id="billingSummaryNote" class="section-hint"></div>
 </div>
 <div class="billing-maintenance">
@@ -388,7 +406,7 @@ async function loadProducts(){const r=await fetch('products.html',{cache:'no-sto
 function renderProducts(){const q=$('productSearch').value.toLowerCase();$('products').innerHTML=products.filter(p=>(p.name+' '+p.category+' '+p.type).toLowerCase().includes(q)).map(p=>{let id=pid(p.name);return `<article class="product"><img src="${esc(p.image)}" alt="${esc(p.name)}"><div><div class="pname">${esc(p.name)}</div><div class="meta">${esc(p.category)} · ${esc(p.type)}</div><p class="price-summary"><span class="price-item price-mrp"><strong>MRP:</strong> ₹${esc(p.mrp)}</span><span class="price-separator">|</span><span class="price-item price-purchase"><strong>Purchase Amount:</strong> ${p.purchasePrice!==''&&p.purchasePrice!=null?'₹'+esc(p.purchasePrice):'Not Set'}</span><span class="price-separator">|</span><span class="price-item price-offer"><strong>Offer Price:</strong> ${p.offer?'₹'+esc(p.offer):'Price on Request'}</span></p><div class="meta">${esc(p.description)}</div></div><div><button data-edit="${esc(id)}">Edit Details</button></div><div class="edit" id="edit-${esc(id)}"><div class="fields"><label>Product Name<input id="name-${id}" value="${esc(p.name)}"></label><label>Category<input id="cat-${id}" value="${esc(p.category)}"></label><label>Product Type<input id="type-${id}" value="${esc(p.type)}"></label><label>MRP<input id="mrp-${id}" value="${esc(p.mrp)}"></label><label>Purchase Price (Admin Only)<input type="number" min="0" step="0.01" id="purchase-${id}" value="${esc(p.purchasePrice||'')}"></label><label>Offer Price<input id="offer-${id}" value="${esc(p.offer)}"></label><label>Main Photo URL<input id="image-${id}" value="${esc(p.image)}"></label><label style="grid-column:1/-1">Description<textarea id="desc-${id}">${esc(p.description)}</textarea></label><label style="grid-column:1/-1">Specifications (one per line)<textarea id="specs-${id}">${esc(p.specs.join('\n'))}</textarea></label><label style="grid-column:1/-1">Printer Compatibility<textarea id="compat-${id}">${esc(p.compatibility)}</textarea></label></div><p><button data-save="${esc(id)}">Save All Changes</button> <button class="secondary" data-cancel="${esc(id)}">Cancel</button><span id="msg-${esc(id)}" class="status"></span></p></div></article>`}).join('')||'<p>No products found.</p>';
 $('products').querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=> $('edit-'+b.dataset.edit).classList.toggle('open'));$('products').querySelectorAll('[data-cancel]').forEach(b=>b.onclick=()=> $('edit-'+b.dataset.cancel).classList.remove('open'));$('products').querySelectorAll('[data-save]').forEach(b=>b.onclick=async()=>{const id=b.dataset.save,p=products.find(x=>pid(x.name)===id);if(!p)return;const name=$('name-'+id).value.trim(),mrp=$('mrp-'+id).value.trim(),offer=$('offer-'+id).value.trim(),purchase=$('purchase-'+id).value.trim();if(!name||!/^[0-9]+(\.[0-9]{1,2})?$/.test(mrp)|| (offer&&!/^[0-9]+(\.[0-9]{1,2})?$/.test(offer))||(purchase&&!/^[0-9]+(\.[0-9]{1,2})?$/.test(purchase))){say('msg-'+id,'Name, MRP or Offer Price is invalid.',true);return;}b.disabled=true;try{await db.collection('productPrices').doc(pid(p.name)).set({productName:name,mrp,offerPrice:offer,purchasePrice:purchase,updatedAt:firebase.firestore.FieldValue.serverTimestamp(),updatedBy:auth.currentUser.uid},{merge:true});await db.collection('productDetails').doc(pid(p.name)).set({originalName:p.name,name,category:$('cat-'+id).value.trim(),productType:$('type-'+id).value.trim(),description:$('desc-'+id).value.trim(),specs:$('specs-'+id).value.split('\n').map(x=>x.trim()).filter(Boolean),compatibility:$('compat-'+id).value.trim(),image:$('image-'+id).value.trim(),updatedAt:firebase.firestore.FieldValue.serverTimestamp(),updatedBy:auth.currentUser.uid},{merge:true});p.name=name;p.mrp=mrp;p.offer=offer;p.purchasePrice=purchase;p.category=$('cat-'+id).value.trim();p.description=$('desc-'+id).value.trim();p.image=$('image-'+id).value.trim();p.specs=$('specs-'+id).value.split('\n').filter(Boolean);p.compatibility=$('compat-'+id).value.trim();renderProducts();toast('✓ Product details and prices saved successfully. Customer website will show the updated details after refresh.');const savedEdit=$('edit-'+pid(name));if(savedEdit)savedEdit.classList.add('open'); }catch(e){say('msg-'+id,'Save failed: '+e.message,true);toast('Save failed: '+e.message,true);}finally{b.disabled=false;}});}
 function dateOf(o){let d=o.createdAt?.toDate?o.createdAt.toDate():o.createdAt?.seconds?new Date(o.createdAt.seconds*1000):null;return d;}
-async function loadOrders(){const s=await db.collection('orders').orderBy('createdAt','desc').limit(300).get();orders=s.docs.map(d=>({id:d.id,...d.data()}));const today=new Date();const todays=orders.filter(o=>{let d=dateOf(o);return d&&d.toDateString()===today.toDateString()});const amount=o=>{const raw=o.total??o.orderTotal??o.grandTotal??0;const n=typeof raw==='number'?raw:parseFloat(String(raw).replace(/[^0-9.]/g,''));return Number.isFinite(n)?n:0;};const totalValue=orders.reduce((a,o)=>a+amount(o),0),todayValue=todays.reduce((a,o)=>a+amount(o),0);$('totalOrders').textContent=orders.length;$('todayOrders').textContent=todays.length;$('pendingOrders').textContent=orders.filter(o=>(o.status||'Pending')==='Pending').length;$('completedOrders').textContent=orders.filter(o=>['Delivered','Completed'].includes(o.status)).length;$('cancelledOrders').textContent=orders.filter(o=>o.status==='Cancelled').length;$('totalOrderValue').textContent='₹'+totalValue.toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});$('todayOrderAmount').textContent='₹'+todayValue.toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});renderOrders();renderBillingQueue();loadManualInvoices().then(()=>{renderInvoiceHistory();renderBillingSummary();}).catch(e=>console.error('Invoice history load:',e));const revenue=orders.filter(o=>o.paymentStatus==='Paid').reduce((a,o)=>a+amount(o),0);$('reports').innerHTML=`<p><b>Total orders:</b> ${orders.length} &nbsp; <b>Today's orders:</b> ${todays.length}</p><p><b>Total order value:</b> ₹${totalValue.toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2})}</p><p><b>Today's order amount:</b> ₹${todayValue.toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2})}</p><p><b>Verified paid order value:</b> ₹${revenue.toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2})}</p>`;}
+async function loadOrders(){const s=await db.collection('orders').orderBy('createdAt','desc').limit(300).get();orders=s.docs.map(d=>({id:d.id,...d.data()}));const today=new Date();const todays=orders.filter(o=>{let d=dateOf(o);return d&&d.toDateString()===today.toDateString()});const amount=o=>{const raw=o.total??o.orderTotal??o.grandTotal??0;const n=typeof raw==='number'?raw:parseFloat(String(raw).replace(/[^0-9.]/g,''));return Number.isFinite(n)?n:0;};const totalValue=orders.reduce((a,o)=>a+amount(o),0),todayValue=todays.reduce((a,o)=>a+amount(o),0);$('totalOrders').textContent=orders.length;$('todayOrders').textContent=todays.length;$('pendingOrders').textContent=orders.filter(o=>(o.status||'Pending')==='Pending').length;$('completedOrders').textContent=orders.filter(o=>['Delivered','Completed'].includes(o.status)).length;$('cancelledOrders').textContent=orders.filter(o=>o.status==='Cancelled').length;$('totalOrderValue').textContent='₹'+totalValue.toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});$('todayOrderAmount').textContent='₹'+todayValue.toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});renderOrders();renderBillingQueue();Promise.all([loadManualInvoices(),loadBillingMasters()]).then(()=>{renderInvoiceHistory();renderBillingSummary();}).catch(e=>console.error('Billing data load:',e));const revenue=orders.filter(o=>o.paymentStatus==='Paid').reduce((a,o)=>a+amount(o),0);$('reports').innerHTML=`<p><b>Total orders:</b> ${orders.length} &nbsp; <b>Today's orders:</b> ${todays.length}</p><p><b>Total order value:</b> ₹${totalValue.toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2})}</p><p><b>Today's order amount:</b> ₹${todayValue.toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2})}</p><p><b>Verified paid order value:</b> ₹${revenue.toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2})}</p>`;}
 function renderOrders(){const q=$('orderSearch').value.toLowerCase();const todayKey=new Date().toDateString();$('orders').innerHTML=orders.filter(o=>{const d=dateOf(o),st=o.status||'Pending';const match=orderFilter==='all'||(orderFilter==='today'&&d&&d.toDateString()===todayKey)||(orderFilter==='pending'&&st==='Pending')||(orderFilter==='completed'&&['Delivered','Completed'].includes(st))||(orderFilter==='cancelled'&&st==='Cancelled');return match&&(o.id+' '+(o.customerName||'')+' '+(o.customerMobile||'')).toLowerCase().includes(q)}).map(o=>`<article class="order"><b>Order ID: <button class="secondary" data-order-invoice="${esc(o.id)}" style="color:#0755b8;text-decoration:underline;background:transparent;box-shadow:none;padding:0">${esc(o.id)}</button></b><p>${esc(o.customerName)} · ${esc(o.customerMobile)} · ${esc(o.customerEmail)}</p><p>Address: ${esc([o.deliveryAddress,o.city,o.state,o.pincode,o.landmark].filter(Boolean).join(', '))}</p><p>Items: ${esc((o.items||[]).map(x=>x.name+' × '+x.qty).join(', '))}</p><p>Total: ₹${esc(o.total||0)} · Payment: ${esc(o.paymentStatus||'Pending')} · ${dateOf(o)?.toLocaleString('en-IN')||'Date unavailable'}</p><p>UTR: ${esc(o.utr||o.transactionId||'Not submitted')}</p><div class="fields"><label>Order Status<select id="os-${esc(o.id)}">${['Pending','Confirmed','Processing','Shipped','Delivered','Cancelled'].map(x=>`<option ${x===(o.status||'Pending')?'selected':''}>${x}</option>`).join('')}</select></label><label>Payment Status<select id="pay-${esc(o.id)}">${['Pending','Paid','Failed'].map(x=>`<option ${x===(o.paymentStatus||'Pending')?'selected':''}>${x}</option>`).join('')}</select></label></div><p><button data-order="${esc(o.id)}">Save Order Status</button><span id="om-${esc(o.id)}" class="status"></span></p></article>`).join('')||'<p>No matching orders.</p>';$('orders').querySelectorAll('[data-order-invoice]').forEach(b=>b.onclick=()=>openOrderInvoice(orders.find(o=>o.id===b.dataset.orderInvoice)));$('orders').querySelectorAll('[data-order]').forEach(b=>b.onclick=async()=>{let id=b.dataset.order;b.disabled=true;const original=b.textContent;b.textContent='Saving...';try{await db.collection('orders').doc(id).update({status:$('os-'+id).value,paymentStatus:$('pay-'+id).value,updatedAt:firebase.firestore.FieldValue.serverTimestamp()});await loadOrders();toast('✓ Order status and payment status saved successfully.');}catch(e){const liveBtn=[...$('orders').querySelectorAll('[data-order]')].find(x=>x.dataset.order===id);if(liveBtn){liveBtn.disabled=false;liveBtn.textContent=original;}say('om-'+id,'Save failed: '+e.message,true);toast('Order save failed: '+e.message,true);}});}
 async function loadPaymentSubmissions(){const s=await db.collection('paymentSubmissions').orderBy('submittedAt','desc').limit(300).get();if(s.empty){$('paymentSubmissions').textContent='No customer payment submissions yet.';return;}$('paymentSubmissions').innerHTML=s.docs.map(d=>{const x=d.data();return `<article class="order"><b>Order ID: ${esc(x.orderId||d.id)}</b><p>Customer: ${esc(x.customerName||'')} · ${esc(x.customerEmail||'')}</p><p>Payment Date: ${esc(x.paidDate||'—')} · Paid Amount: ₹${esc(x.paidAmount??'—')}</p><p>Transaction / UTR Number: <b>${esc(x.transactionNumber||'—')}</b></p><p>Verification: ${esc(x.status||'Submitted')}</p><button data-verify-payment="${esc(d.id)}">Confirm Payment (Mark Paid)</button><span id="pmsg-${esc(d.id)}" class="status"></span></article>`}).join('');$('paymentSubmissions').querySelectorAll('[data-verify-payment]').forEach(b=>b.onclick=async()=>{const id=b.dataset.verifyPayment,x=s.docs.find(d=>d.id===id)?.data();if(!x)return;if(!confirm('Confirm that this payment matches your bank / UPI record?'))return;try{await db.collection('paymentSubmissions').doc(id).update({status:'Verified',verifiedAt:firebase.firestore.FieldValue.serverTimestamp(),verifiedBy:auth.currentUser.uid});await db.collection('orders').doc(x.orderId||id).update({paymentStatus:'Paid',utr:x.transactionNumber,transactionId:x.transactionNumber,paidAmount:x.paidAmount,paidDate:x.paidDate,updatedAt:firebase.firestore.FieldValue.serverTimestamp()});say('pmsg-'+id,'Payment verified and order marked Paid.');await loadPaymentSubmissions();await loadOrders();}catch(e){say('pmsg-'+id,'Verification failed: '+e.message,true);}});}
 async function loadCustomers(){
@@ -487,13 +505,72 @@ function gstInclusiveDefaultPrice(p){
  const raw=manualMoney(p?.offer||p?.mrp||0);
  return raw>0?Number((raw/1.18).toFixed(2)):0;
 }
+
+let billingCustomerMaster=[];
+let billingProductMaster=[];
+function normMasterKey(v){return String(v||'').trim().toLowerCase().replace(/\s+/g,' ');}
+function refreshBillingMasterSuggestions(){
+ const c=$('billingCustomerChoices');
+ if(c)c.innerHTML=billingCustomerMaster.map(x=>`<option value="${esc(x.name||'')}"></option>`).join('');
+ const p=$('websiteProductChoices');
+ if(p){
+  const all=[...products.map(x=>({name:x.name})),...billingProductMaster.map(x=>({name:x.name}))];
+  const seen=new Set();p.innerHTML=all.filter(x=>x.name&&!seen.has(normMasterKey(x.name))&&seen.add(normMasterKey(x.name))).map(x=>`<option value="${esc(x.name)}"></option>`).join('');
+ }
+}
+async function loadBillingMasters(){
+ const [cs,ps]=await Promise.all([db.collection('billingCustomers').orderBy('name').limit(2000).get(),db.collection('billingProducts').orderBy('name').limit(3000).get()]);
+ billingCustomerMaster=cs.docs.map(d=>({id:d.id,...d.data()}));
+ billingProductMaster=ps.docs.map(d=>({id:d.id,...d.data()}));
+ refreshBillingMasterSuggestions();
+}
+function findWebsiteProduct(name){
+ const key=normMasterKey(name);
+ return products.find(x=>normMasterKey(x.name)===key)||null;
+}
+function findBillingProduct(name){
+ const key=normMasterKey(name);
+ return billingProductMaster.find(x=>normMasterKey(x.name)===key)||products.find(x=>normMasterKey(x.name)===key)||null;
+}
+function applyBillingCustomerByName(){
+ const name=$('manualCustomerName')?.value||'';
+ const match=billingCustomerMaster.find(x=>normMasterKey(x.name)===normMasterKey(name));
+ if(!match)return;
+ $('manualCustomerMobile').value=match.mobile||'';
+ $('manualCustomerGSTIN').value=match.gstin||'';
+ $('manualCustomerAddress').value=match.address||'';
+ if($('manualCustomerState'))$('manualCustomerState').value=match.state||'';
+ if($('manualCustomerPincode'))$('manualCustomerPincode').value=match.pincode||'';
+}
+async function saveBillingMastersFromBill(data){
+ const now=firebase.firestore.FieldValue.serverTimestamp();
+ const name=data.customerName.trim();
+ if(name){
+  const existing=billingCustomerMaster.find(x=>normMasterKey(x.name)===normMasterKey(name));
+  const payload={name,mobile:data.customerMobile||'',gstin:data.customerGSTIN||'',address:data.customerAddress||'',state:data.customerState||'',pincode:data.customerPincode||'',updatedAt:now,updatedBy:auth.currentUser?.email||'Admin'};
+  if(existing)await db.collection('billingCustomers').doc(existing.id).set(payload,{merge:true});
+  else {const ref=db.collection('billingCustomers').doc();await ref.set({...payload,createdAt:now,createdBy:auth.currentUser?.email||'Admin'});}
+ }
+ for(const item of data.items){
+  const productName=String(item.name||'').trim();if(!productName)continue;
+  const existing=billingProductMaster.find(x=>normMasterKey(x.name)===normMasterKey(productName));
+  const website=findBillingProduct(productName);
+  const payload={name:productName,hsn:item.hsn||website?.hsn||'',gstRate:Number(item.gstRate??18),updatedAt:now,updatedBy:auth.currentUser?.email||'Admin'};
+  if(existing)await db.collection('billingProducts').doc(existing.id).set(payload,{merge:true});
+  else {const ref=db.collection('billingProducts').doc();await ref.set({...payload,createdAt:now,createdBy:auth.currentUser?.email||'Admin'});}
+ }
+ await loadBillingMasters();
+}
 function makeManualBillRow(item={}){
- return {rowId:++manualBillRowCounter,name:item.name||'',hsn:item.hsn||item.hsnCode||'',qty:Number(item.qty||1),mrp:manualMoney(item.mrp||0),unitPriceExcl:manualMoney(item.unitPriceExcl!==undefined?item.unitPriceExcl:(manualMoney(item.unitPrice)/1.18)),gstRate:Number(item.gstRate??18),isNew:!!item.isNew};
+ const oldIncl=item.unitPriceIncl!==undefined?item.unitPriceIncl:
+   (item.unitPriceExcl!==undefined?Number(item.unitPriceExcl)*(1+Number(item.gstRate??18)/100):(item.unitPrice!==undefined?manualMoney(item.unitPrice):''));
+ return {rowId:++manualBillRowCounter,name:item.name||'',hsn:item.hsn||item.hsnCode||'',qty:Number(item.qty||1),mrp:manualMoney(item.mrp||0),unitPriceIncl:oldIncl===''?'':manualMoney(oldIncl),gstRate:Number(item.gstRate??18),isNew:!!item.isNew};
 }
 function billRowMath(row){
- const qty=Math.max(0,Number(row.qty||0)),base=Math.max(0,Number(row.unitPriceExcl||0))*qty;
- const gst=base*Math.max(0,Number(row.gstRate||0))/100;
- return {base,gst,total:base+gst};
+ const qty=Math.max(0,Number(row.qty||0)),inclusive=Math.max(0,Number(row.unitPriceIncl||0))*qty;
+ const rate=Math.max(0,Number(row.gstRate||0));
+ const gst=rate>0?inclusive*rate/(100+rate):0;
+ return {base:inclusive-gst,gst,total:inclusive};
 }
 function renderManualBillRows(){
  const host=$('manualBillItemsTable');if(!host)return;
@@ -506,20 +583,31 @@ function renderManualBillRows(){
    <td><input class="item-hsn" data-item-field="hsn" data-row="${rid}" placeholder="HSN code" value="${esc(row.hsn)}"></td>
    <td><input class="item-qty" data-item-field="qty" data-row="${rid}" type="number" min="1" step="1" value="${esc(row.qty)}"></td>
    <td><input class="item-price" data-item-field="mrp" data-row="${rid}" type="number" min="0" step="0.01" value="${esc(row.mrp)}" placeholder="MRP"></td>
-   <td><input class="item-price" data-item-field="unitPriceExcl" data-row="${rid}" type="number" min="0" step="0.01" value="${esc(row.unitPriceExcl)}" placeholder="Excl. GST"></td>
-   <td><input class="item-gst" data-item-field="gstRate" data-row="${rid}" type="number" min="0" step="0.01" value="${esc(row.gstRate)}" title="GST rate %"><small>${moneyINR(math.gst)}</small></td>
+   <td><input class="item-price" data-item-field="unitPriceIncl" data-row="${rid}" type="number" min="0" step="0.01" value="${esc(row.unitPriceIncl)}" placeholder="Sale Price (Incl. GST)"></td>
+   <td><select class="item-gst" data-item-field="gstRate" data-row="${rid}" title="GST rate">
+    ${[0,5,12,18,28].map(rate=>`<option value="${rate}" ${Number(row.gstRate)===rate?'selected':''}>${rate}%</option>`).join('')}
+   </select><small>${moneyINR(math.gst)}</small></td>
    <td><b>${moneyINR(math.total)}</b></td>
    <td><button type="button" class="secondary" data-remove-bill-row="${rid}">×</button></td>
   </tr>`;
  }).join('');
- host.innerHTML=`<div class="gst-item-scroll"><table class="gst-item-table"><thead><tr><th>SN</th><th>Particular</th><th>HSN</th><th>QTY</th><th>MRP</th><th>Unit Price (Excl. GST)</th><th>GST Amount</th><th>Amount</th><th></th></tr></thead><tbody>${rows||'<tr><td colspan="9">No items. Add an item to begin.</td></tr>'}</tbody></table></div><p class="section-hint">Unit Price यहाँ GST के बिना दर्ज होगा। GST Amount अलग से calculate होगा।</p>`;
+ host.innerHTML=`<div class="gst-item-scroll"><table class="gst-item-table"><thead><tr><th>SN</th><th>Particular</th><th>HSN</th><th>QTY</th><th>MRP</th><th>Unit Price (Incl. GST)</th><th>GST Amount</th><th>Amount</th><th></th></tr></thead><tbody>${rows||'<tr><td colspan="9">No items. Add an item to begin.</td></tr>'}</tbody></table></div><p class="section-hint">MRP वेबसाइट से अपने-आप आएगा। HSN और GST Rate पहली बार भरने के बाद अगली बार अपने-आप आएँगे। Sale Price आप हर Bill में स्वयं दर्ज करें (GST सहित)। GST Amount अपने-आप calculate होगा; GST Rate Invoice पर print नहीं होगी।</p>`;
  host.querySelectorAll('[data-item-field]').forEach(el=>el.addEventListener('change',()=>{
   const row=manualBillRows.find(x=>x.rowId===Number(el.dataset.row));if(!row)return;
   const field=el.dataset.itemField;row[field]=field==='name'||field==='hsn'?el.value:Number(el.value||0);
   if(field==='name'){
-   const p=products.find(x=>x.name.toLowerCase()===el.value.trim().toLowerCase());
-   if(p){row.name=p.name;row.mrp=manualMoney(p.mrp);row.unitPriceExcl=gstInclusiveDefaultPrice(p);row.hsn=p.hsn||p.hsnCode||'';row.isNew=false;}
-   else row.isNew=!!el.value.trim();
+   const p=findWebsiteProduct(el.value);
+   const saved=billingProductMaster.find(x=>normMasterKey(x.name)===normMasterKey(el.value));
+   if(p){
+    row.name=p.name;row.mrp=manualMoney(p.mrp||0);
+    row.hsn=saved?.hsn||p.hsn||p.hsnCode||'';
+    row.gstRate=Number(saved?.gstRate??18);
+    row.unitPriceIncl='';row.isNew=false;
+   }else if(saved){
+    row.name=saved.name;row.mrp=manualMoney(saved.mrp||0);
+    row.hsn=saved.hsn||'';row.gstRate=Number(saved.gstRate??18);
+    row.unitPriceIncl='';row.isNew=false;
+   }else{row.isNew=!!el.value.trim();row.unitPriceIncl='';}
   }
   renderManualBillRows();
  }));
@@ -532,14 +620,15 @@ function renderManualBillRows(){
  host.querySelectorAll('[data-remove-bill-row]').forEach(b=>b.onclick=()=>{manualBillRows=manualBillRows.filter(x=>x.rowId!==Number(b.dataset.removeBillRow));renderManualBillRows();});
 }
 function addManualBillRow(item={}){manualBillRows.push(makeManualBillRow(item));renderManualBillRows();}
-function parseManualLines(text){return manualBillRows.map(r=>{const m=billRowMath(r);return {name:r.name,hsn:r.hsn,qty:Number(r.qty||0),mrp:Number(r.mrp||0),unitPriceExcl:Number(r.unitPriceExcl||0),gstRate:Number(r.gstRate??18),gstAmount:m.gst,amount:m.total,isNew:r.isNew};}).filter(x=>x.name.trim());}
+function parseManualLines(text){return manualBillRows.map(r=>{const m=billRowMath(r);return {name:r.name,hsn:r.hsn,qty:Number(r.qty||0),mrp:Number(r.mrp||0),unitPriceIncl:Number(r.unitPriceIncl||0),gstRate:Number(r.gstRate??18),gstAmount:m.gst,taxableValue:m.base,amount:m.total,isNew:r.isNew};}).filter(x=>x.name.trim());}
 function manualBillPayload(){
  const items=parseManualLines('');
- return {billType:$('manualBillType').value,invoiceDate:$('manualBillDate').value,customerName:$('manualCustomerName').value.trim(),customerMobile:$('manualCustomerMobile').value.trim(),customerGSTIN:$('manualCustomerGSTIN').value.trim(),customerAddress:$('manualCustomerAddress').value.trim(),orderRef:$('manualOrderRef').value.trim(),items,notes:$('manualBillNotes').value.trim(),total:items.reduce((a,x)=>a+x.amount,0)};
+ return {billType:$('manualBillType').value,invoiceDate:$('manualBillDate').value,customerName:$('manualCustomerName').value.trim(),customerMobile:$('manualCustomerMobile').value.trim(),customerGSTIN:$('manualCustomerGSTIN').value.trim(),customerAddress:$('manualCustomerAddress').value.trim(),customerState:$('manualCustomerState')?.value.trim()||'',customerPincode:$('manualCustomerPincode')?.value.trim()||'',orderRef:$('manualOrderRef').value.trim(),items,notes:$('manualBillNotes').value.trim(),total:items.reduce((a,x)=>a+x.amount,0)};
 }
 function openManualBillEditor(doc=null){
  editingManualBillId=doc?.id||null;
- $('manualBillEditor').hidden=false;
+ $('manualEditReasonWrap').style.display=doc?'block':'none';
+ $('manualBillEditor').hidden=false;refreshBillingMasterSuggestions();
  $('manualBillHeading').textContent=doc?'Edit Bill '+(doc.invoiceNumber||''):'Create Blank / Manual Bill';
  $('manualBillType').value=doc?.billType||'Blank Bill';
  $('manualBillDate').value=doc?.invoiceDate||'';
@@ -550,7 +639,7 @@ function openManualBillEditor(doc=null){
  $('manualCustomerAddress').value=doc?.customerAddress||'';
  manualBillRows=[];(doc?.items||[]).forEach(x=>manualBillRows.push(makeManualBillRow(x)));if(!manualBillRows.length)addManualBillRow();else renderManualBillRows();
  $('manualBillNotes').value=doc?.notes||'';
- $('manualEditReasonWrap').hidden=!doc;
+ $('manualEditReasonWrap').style.display=doc?'block':'none';
  $('manualEditReason').value='';
  $('manualBillStatus').textContent='';
  $('saveManualBill').textContent=doc?'Save Changes':'Save Bill';
@@ -565,22 +654,29 @@ function openManualBillEditorFromOrder(o,type){
  $('manualCustomerAddress').value=[o.deliveryAddress,o.city,o.state,o.pincode,o.landmark].filter(Boolean).join(', ');
  $('manualCustomerGSTIN').value=o.customerGSTIN||o.gstin||'';
  $('manualOrderRef').value=o.id;
- manualBillRows=[];(o.items||[]).forEach(x=>{const p=products.find(p=>p.name.toLowerCase()===(x.name||x.productName||'').toLowerCase());const inclusive=manualMoney(x.price??x.offerPrice??x.unitPrice??x.amount??0);manualBillRows.push(makeManualBillRow({name:x.name||x.productName||'Item',qty:Number(x.qty||x.quantity||1),mrp:Number(x.mrp??x.listPrice??x.mrpPrice??p?.mrp??0),unitPriceExcl:Number((inclusive/1.18).toFixed(2)),gstRate:18,hsn:p?.hsn||''}));});if(!manualBillRows.length)addManualBillRow();else renderManualBillRows();
+ manualBillRows=[];(o.items||[]).forEach(x=>{const p=products.find(p=>p.name.toLowerCase()===(x.name||x.productName||'').toLowerCase());const inclusive=manualMoney(x.price??x.offerPrice??x.unitPrice??x.amount??0);manualBillRows.push(makeManualBillRow({name:x.name||x.productName||'Item',qty:Number(x.qty||x.quantity||1),mrp:Number(x.mrp??x.listPrice??x.mrpPrice??p?.mrp??0),unitPriceIncl:inclusive,gstRate:Number(p?.gstRate??18),hsn:p?.hsn||''}));});if(!manualBillRows.length)addManualBillRow();else renderManualBillRows();
  $('manualBillDate').value='';
  $('manualBillStatus').textContent='Order details loaded. Invoice Date manually भरें और Save Bill दबाएँ।';
 }
 function closeManualBillEditor(){editingManualBillId=null;$('manualBillEditor').hidden=true;}
 async function nextManualInvoiceNumber(year){
- const ref=db.collection('invoiceCounters').doc('BT-'+year);
- return await db.runTransaction(async tx=>{const snap=await tx.get(ref);const n=Number(snap.exists?snap.data().nextNumber:1)||1;tx.set(ref,{nextNumber:n+1,updatedAt:firebase.firestore.FieldValue.serverTimestamp()},{merge:true});return 'BT/'+year+'/'+String(n).padStart(3,'0');});
+ const safeYear=Number(year)||new Date().getFullYear();
+ const ref=db.collection('invoiceCounters').doc('BT-'+safeYear);
+ return await db.runTransaction(async tx=>{
+  const snap=await tx.get(ref);
+  const n=Number(snap.exists?snap.data().nextNumber:1)||1;
+  tx.set(ref,{nextNumber:n+1,updatedAt:firebase.firestore.FieldValue.serverTimestamp()},{merge:true});
+  return 'BT/'+safeYear+'/'+String(n).padStart(3,'0');
+ });
 }
 async function saveManualBill(){
  const data=manualBillPayload();
  if(!data.invoiceDate){say('manualBillStatus','Invoice Date manually भरना जरूरी है।',true);$('manualBillDate').focus();return;}
  if(!data.items.length){say('manualBillStatus','कम-से-कम एक Bill Item दर्ज करें।',true);return;}
- if(data.items.some(x=>!x.name||x.unitPriceExcl<0||x.qty<1)){say('manualBillStatus','Particular, QTY और Unit Price जाँचें।',true);return;}
+ if(data.items.some(x=>!x.name||x.unitPriceIncl===''||!Number.isFinite(Number(x.unitPriceIncl))||Number(x.unitPriceIncl)<0||x.qty<1)){say('manualBillStatus','Particular, QTY और Unit Price जाँचें।',true);return;}
  const btn=$('saveManualBill');btn.disabled=true;
  try{
+  await saveBillingMastersFromBill(data);
   if(editingManualBillId){
    const reason=$('manualEditReason').value.trim();if(!reason){say('manualBillStatus','Edit करने का कारण लिखना जरूरी है।',true);$('manualEditReason').focus();btn.disabled=false;return;}
    const ref=db.collection('manualInvoices').doc(editingManualBillId),old=manualInvoicesCache.find(x=>x.id===editingManualBillId);
@@ -604,14 +700,19 @@ async function loadManualInvoices(){
 
 function printManualInvoice(doc){
  const items=doc.items||[],total=manualMoney(doc.total??items.reduce((a,x)=>a+manualMoney(x.amount),0));
- const gstTotal=items.reduce((a,x)=>a+manualMoney(x.gstAmount??(manualMoney(x.qty)*manualMoney(x.unitPriceExcl)*manualMoney(x.gstRate||18)/100)),0);
+ const gstTotal=items.reduce((a,x)=>a+manualMoney(x.gstAmount??(manualMoney(x.amount)*Number(x.gstRate||18)/(100+Number(x.gstRate||18)))),0);
  const fmt=v=>'₹'+manualMoney(v).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
  const isGST=doc.billType==='GST Tax Invoice';
  const w=window.open('','_blank');if(!w){alert('PDF खोलने के लिए pop-up allow करें।');return;}
- const rows=items.map((x,i)=>`<tr><td>${i+1}</td><td>${esc(x.name)}</td>${isGST?`<td>${esc(x.hsn||'')}</td>`:''}<td>${manualMoney(x.qty)}</td><td>${fmt(x.mrp)}</td><td>${fmt(x.unitPriceExcl)}</td>${isGST?`<td>${fmt(x.gstAmount)}</td>`:`<td>${fmt(x.amount)}</td>`}</tr>`).join('');
- const headings=isGST?'<th>SN</th><th>Particular</th><th>HSN</th><th>QTY</th><th>MRP</th><th>Unit Price (Excl. GST)</th><th>GST Amount</th>':'<th>SN</th><th>Particular</th><th>QTY</th><th>MRP</th><th>Unit Price</th><th>Amount</th>';
- const taxable=items.reduce((a,x)=>a+manualMoney(x.qty)*manualMoney(x.unitPriceExcl),0);
- w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${esc(doc.invoiceNumber||'Bill')}</title><style>body{font:13px Arial;color:#1d3027;margin:0;background:#f3f6f3}.sheet{max-width:900px;margin:20px auto;background:white;padding:28px;border:1px solid #dce5de}.head{display:flex;justify-content:space-between;border-bottom:4px solid #174734;padding-bottom:14px}.brand{font-size:25px;font-weight:800;color:#174734}.kind{font-size:20px;font-weight:800;text-align:right}.meta{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:16px 0}.box{border:1px solid #dce5de;border-radius:8px;padding:12px;line-height:1.8}table{width:100%;border-collapse:collapse;margin-top:14px}th{background:#174734;color:white}td,th{padding:9px;border:1px solid #dce5de;text-align:left;vertical-align:top}.sum{text-align:right;font-size:15px;font-weight:bold;margin-top:18px}.muted{color:#65766c;font-size:11px}@media print{body{background:white}.sheet{margin:0;border:0}@page{size:A4;margin:12mm}}</style></head><body><main class="sheet"><div class="head"><div><div class="brand">BRAHMRAJ TRADERS</div><div class="muted">Farrukhabad, Uttar Pradesh · Operational: Lucknow, Uttar Pradesh<br>7800051151 · brahmrajtraders@gmail.com · GSTIN: 09JCMPK6538N1ZK</div></div><div class="kind">${esc(doc.billType||'Bill')}<div class="muted">Invoice No: ${esc(doc.invoiceNumber||'—')}</div><div class="muted">Invoice Date: ${esc(doc.invoiceDate||'—')}</div></div></div><div class="meta"><div class="box"><b>Bill To</b><br>${esc(doc.customerName||'')}<br>${esc(doc.customerMobile||'')}<br>${esc(doc.customerGSTIN||'')}<br>${esc(doc.customerAddress||'')}</div><div class="box"><b>Reference</b><br>Order Ref: ${esc(doc.orderRef||'Manual Bill')}<br>Created: ${esc(doc.createdAt?.toDate?doc.createdAt.toDate().toLocaleString('en-IN'):'—')}</div></div><table><thead><tr>${headings}</tr></thead><tbody>${rows||`<tr><td colspan="${isGST?7:6}">No items</td></tr>`}</tbody></table><div class="sum">${isGST?`Taxable Value: ${fmt(taxable)}<br>GST Amount: ${fmt(gstTotal)}<br>`:''}Total Amount: ${fmt(total)}</div><p class="muted">${esc(doc.notes||'')}</p></main><script>window.onload=()=>window.print()<\/script></body></html>`);
+ const rows=items.map((x,i)=>`<tr><td>${i+1}</td><td>${esc(x.name)}</td>${isGST?`<td>${esc(x.hsn||'')}</td>`:''}<td>${manualMoney(x.qty)}</td><td>${fmt(x.mrp)}</td><td>${fmt(x.unitPriceIncl??x.unitPriceExcl)}</td>${isGST?`<td>${fmt(x.gstAmount)}</td>`:`<td>${fmt(x.amount)}</td>`}</tr>`).join('');
+ const headings=isGST?'<th>SN</th><th>Particular</th><th>HSN</th><th>QTY</th><th>MRP</th><th>Unit Price (Incl. GST)</th><th>GST Amount</th>':'<th>SN</th><th>Particular</th><th>QTY</th><th>MRP</th><th>Unit Price</th><th>Amount</th>';
+ const taxable=items.reduce((a,x)=>a+manualMoney(x.taxableValue??(manualMoney(x.amount)-manualMoney(x.gstAmount))),0);
+ w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${esc(doc.invoiceNumber||'Bill')}</title><style>body{font:13px Arial;color:#1d3027;margin:0;background:#f3f6f3}.sheet{max-width:900px;margin:20px auto;background:white;padding:28px;border:1px solid #dce5de}.head{display:flex;justify-content:space-between;border-bottom:4px solid #174734;padding-bottom:14px}.brand{font-size:25px;font-weight:800;color:#174734}.kind{font-size:20px;font-weight:800;text-align:right}.meta{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:16px 0}.box{border:1px solid #dce5de;border-radius:8px;padding:12px;line-height:1.8}table{width:100%;border-collapse:collapse;margin-top:14px}th{background:#174734;color:white}td,th{padding:9px;border:1px solid #dce5de;text-align:left;vertical-align:top}.sum{text-align:right;font-size:15px;font-weight:bold;margin-top:18px}.terms{margin-top:22px;padding-top:12px;border-top:1px solid #dce5de;font-size:12px}.terms ol{padding-left:20px;line-height:1.6}.muted{color:#65766c;font-size:11px}@media print{body{background:white}.sheet{margin:0;border:0}@page{size:A4;margin:12mm}}</style></head><body><main class="sheet"><div class="head"><div><div class="brand">BRAHMRAJ TRADERS</div><div class="muted">Farrukhabad, Uttar Pradesh · Operational: Lucknow, Uttar Pradesh<br>7800051151 · brahmrajtraders@gmail.com · GSTIN: 09JCMPK6538N1ZK</div></div><div class="kind">${esc(doc.billType||'Bill')}<div class="muted">Invoice No: ${esc(doc.invoiceNumber||'—')}</div><div class="muted">Invoice Date: ${esc(doc.invoiceDate||'—')}</div></div></div><div class="meta"><div class="box"><b>Bill To</b><br>${esc(doc.customerName||'')}<br>${esc(doc.customerMobile||'')}<br>${esc(doc.customerGSTIN||'')}<br>${esc(doc.customerAddress||'')}</div><div class="box"><b>Reference</b><br>Order Ref: ${esc(doc.orderRef||'Manual Bill')}<br>Created: ${esc(doc.createdAt?.toDate?doc.createdAt.toDate().toLocaleString('en-IN'):'—')}</div></div><table><thead><tr>${headings}</tr></thead><tbody>${rows||`<tr><td colspan="${isGST?7:6}">No items</td></tr>`}</tbody></table><div class="sum">${isGST?`Taxable Value: ${fmt(taxable)}<br>GST Amount: ${fmt(gstTotal)}<br>`:''}Total Amount: ${fmt(total)}</div><p class="muted">${esc(doc.notes||'')}</p><section class="terms"><b>Terms &amp; Conditions</b><ol>
+<li>This invoice is generated for orders placed through the BRAHMRAJ Official Website.</li>
+<li>Invoice Date is the same calendar date on which the order was placed.</li>
+<li>Unit Price is inclusive of GST at the applicable rate; GST is not added again.</li>
+<li>Please retain this invoice for warranty and service reference, where applicable.</li>
+</ol></section></main><script>window.onload=()=>window.print()<\/script></body></html>`);
  w.document.close();
 }
 
@@ -634,13 +735,52 @@ function renderInvoiceHistory(){
  host.querySelectorAll('[data-edit-manual]').forEach(b=>b.onclick=()=>{const d=manualInvoicesCache.find(x=>x.id===b.dataset.editManual);if(d){setBillingTab('create');openManualBillEditor(d);}});
 }
 function renderBillingSummary(){
- const host=$('billingSummaryCards');if(!host)return;
- const invoiced=manualInvoicesCache;
- const total=invoiced.reduce((a,o)=>a+manualMoney(o.total),0);
- const months=new Set(invoiced.map(x=>manualDateKey(x.invoiceDate)).filter(Boolean)).size;
- const cards=[['Saved Bills',invoiced.length],['Billing Months',months],['Total Bill Value',moneyINR(total)],['Edited Bills',invoiced.filter(x=>(x.editHistory||[]).length>0).length]];
- host.innerHTML=cards.map(([label,value])=>`<div class="billing-kpi"><small>${label}</small><strong>${value}</strong></div>`).join('');
- $('billingSummaryNote').textContent='Month-wise bill details खोलने के लिए Invoice History चुनें। हर bill में Created Date/Time और Edit History (reason सहित) सुरक्षित रहता है।';
+ const cardsHost=$('billingSummaryCards'),detailsHost=$('billingSummaryDetails');
+ if(!cardsHost||!detailsHost)return;
+ const all=[...manualInvoicesCache].sort((a,b)=>String(b.invoiceNumber||'').localeCompare(String(a.invoiceNumber||''),undefined,{numeric:true}));
+ const total=all.reduce((a,x)=>a+manualMoney(x.total),0);
+ const months=new Set(all.map(x=>manualDateKey(x.invoiceDate)).filter(Boolean)).size;
+ const edited=all.filter(x=>(x.editHistory||[]).length>0);
+ const customers=new Set(all.map(x=>normMasterKey(x.customerName||'Blank Bill'))).size;
+ const cards=[['Saved Bills',all.length],['Billing Months',months],['Total Bill Value',moneyINR(total)],['Customers',customers],['Edited Bills',edited.length]];
+ cardsHost.innerHTML=cards.map(([label,value])=>`<div class="billing-kpi"><small>${label}</small><strong>${value}</strong></div>`).join('');
+
+ const invoiceRows=(list)=>list.map(x=>`<tr>
+  <td><button type="button" class="invoice-number-link" data-summary-pdf="${esc(x.id)}">${esc(x.invoiceNumber||'No Invoice No.')}</button></td>
+  <td>${esc(x.invoiceDate||'Date not set')}</td>
+  <td>${esc(x.customerName||'Blank Bill')}</td>
+  <td>${moneyINR(x.total)}</td>
+  <td>${(x.editHistory||[]).length?'<span class="edited-pill">Edited ('+(x.editHistory||[]).length+')</span>':'—'}</td>
+  <td><button type="button" class="secondary" data-summary-edit="${esc(x.id)}">Edit</button></td>
+ </tr>`).join('');
+ const table=(list)=>`<div class="table-wrap"><table class="billing-detail-table"><thead><tr><th>Invoice No.</th><th>Invoice Date</th><th>Customer</th><th>Bill Amount</th><th>Edit Status</th><th>Action</th></tr></thead><tbody>${invoiceRows(list)||'<tr><td colspan="6">कोई Bill उपलब्ध नहीं है।</td></tr>'}</tbody></table></div>`;
+
+ // Invoice-number-wise register: all bills, latest invoice number first.
+ const invoiceRegister=`<section class="billing-detail-section"><h4>1. All Bills — Invoice Number Wise</h4><p>हर Invoice Number पर क्लिक करके Bill/PDF खोलें।</p>${table(all)}</section>`;
+
+ // Month-wise register. Edited bills remain in the original month group.
+ const monthGroups={};
+ all.forEach(x=>{const key=manualDateKey(x.invoiceDate)||'undated';(monthGroups[key]??=[]).push(x);});
+ const monthHtml=Object.keys(monthGroups).sort((a,b)=>b.localeCompare(a)).map(key=>{
+  const list=monthGroups[key],label=key==='undated'?'Date Not Set':manualMonthLabel(key);
+  return `<details class="billing-group" open><summary>${esc(label)} <span>${list.length} Bills · ${moneyINR(list.reduce((s,x)=>s+manualMoney(x.total),0))}</span></summary>${table(list)}</details>`;
+ }).join('')||'<p>अभी कोई Monthly Bill नहीं है।</p>';
+ const monthlyRegister=`<section class="billing-detail-section"><h4>2. Monthly Billing</h4><p>हर Bill अपने Invoice Date वाले महीने में दिखेगा, चाहे उसे बाद में Edit किया गया हो।</p>${monthHtml}</section>`;
+
+ // Customer-wise register. Edited bills are retained here too.
+ const customerGroups={};
+ all.forEach(x=>{const key=normMasterKey(x.customerName||'Blank Bill');(customerGroups[key]??=[]).push(x);});
+ const customerHtml=Object.keys(customerGroups).sort((a,b)=>a.localeCompare(b)).map(key=>{
+  const list=customerGroups[key],name=list[0].customerName||'Blank Bill';
+  return `<details class="billing-group"><summary>${esc(name)} <span>${list.length} Bills · ${moneyINR(list.reduce((s,x)=>s+manualMoney(x.total),0))}</span></summary>${table(list)}</details>`;
+ }).join('')||'<p>अभी कोई Customer-wise Bill नहीं है।</p>';
+ const customerRegister=`<section class="billing-detail-section"><h4>3. Customer-wise Billing</h4><p>Customer के सभी Bills, Invoice Number और Amount के साथ। Edited Bills भी इसी सूची में रहेंगे।</p>${customerHtml}</section>`;
+
+ const editedRegister=`<section class="billing-detail-section edited-section"><h4>4. Edited Bills — Separate Register</h4><p>यहाँ केवल वे Bills दिखेंगे जिनमें कम-से-कम एक बार बदलाव हुआ है। ये Bills Monthly और Customer-wise सूची में भी शामिल हैं।</p>${table(edited)}</section>`;
+ detailsHost.innerHTML=invoiceRegister+monthlyRegister+customerRegister+editedRegister;
+ detailsHost.querySelectorAll('[data-summary-pdf]').forEach(b=>b.onclick=()=>{const d=manualInvoicesCache.find(x=>x.id===b.dataset.summaryPdf);if(d)printManualInvoice(d);});
+ detailsHost.querySelectorAll('[data-summary-edit]').forEach(b=>b.onclick=()=>{const d=manualInvoicesCache.find(x=>x.id===b.dataset.summaryEdit);if(d){setBillingTab('create');openManualBillEditor(d);}});
+ $('billingSummaryNote').textContent='कुल Saved Bills: '+all.length+' · Total Bill Value: '+moneyINR(total)+' · Edited Bills अलग register में भी हैं और Monthly/Customer-wise records से हटाए नहीं गए हैं।';
 }
 function renderBillingQueue(){
  const host=$('billingQueue');if(!host)return;
@@ -722,7 +862,7 @@ async function clearPreviousBillingRecords(){
 
 async function start(u){if(!await admin(u)){await auth.signOut();$('loginMsg').textContent='This account is not authorised as Admin.';return;}$('login').style.display='none';$('app').style.display='block';$('logout').hidden=false;try{await Promise.all([loadProducts(),loadOrders(),loadCustomers(),loadPaymentSubmissions()]);document.querySelectorAll('.admin-section').forEach(s=>s.hidden=true);document.querySelectorAll('.admin-nav .nav-btn').forEach(b=>b.classList.toggle('active',b.dataset.section==='dashboard'));const hint=document.querySelector('.section-hint');if(hint)hint.style.display='';}catch(e){alert('Dashboard load error: '+e.message)}}$('loginForm').onsubmit=async e=>{e.preventDefault();try{let c=await auth.signInWithEmailAndPassword($('email').value.trim(),$('password').value);await start(c.user)}catch(e){$('loginMsg').textContent=e.message}};$('logout').onclick=()=>auth.signOut();$('productSearch').oninput=renderProducts;$('orderSearch').oninput=renderOrders;
 $('billingSearch').oninput=renderBillingQueue;
-$('openBlankBill').onclick=()=>openManualBillEditor();$('addBillItemRow').onclick=()=>addManualBillRow();
+$('openBlankBill').onclick=()=>openManualBillEditor();$('manualCustomerName').addEventListener('input',applyBillingCustomerByName);$('manualCustomerName').addEventListener('change',applyBillingCustomerByName);$('manualCustomerName').addEventListener('blur',applyBillingCustomerByName);$('addBillItemRow').onclick=()=>addManualBillRow();
 $('closeManualBill').onclick=closeManualBillEditor;
 $('saveManualBill').onclick=saveManualBill;
 $('invoiceHistorySearch').oninput=renderInvoiceHistory;
