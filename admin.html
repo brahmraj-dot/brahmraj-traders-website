@@ -585,19 +585,37 @@ function renderBillingQueue(){
  host.querySelectorAll('[data-bill-order]').forEach(b=>b.onclick=()=>{const order=orders.find(o=>o.id===b.dataset.billOrder);if(order)openManualBillEditorFromOrder(order,b.dataset.billType);});
 }
 async function deleteAllExistingTestOrders(){
- const typed=prompt('यह कार्रवाई orders collection के सभी पुराने testing orders delete करेगी। जारी रखने के लिए ठीक यही लिखें: DELETE TEST ORDERS');
- if(typed!=='DELETE TEST ORDERS'){say('testOrderResetMsg','Cancelled. कुछ delete नहीं हुआ।',true);return;}
- if(!confirm('आखिरी पुष्टि: क्या आप सभी पुराने Orders permanently delete करना चाहते हैं? Products और Customers सुरक्षित रहेंगे।'))return;
- const btn=$('deleteAllTestOrders');if(btn)btn.disabled=true;
+ if(!confirm('क्या आप सभी पुराने testing Orders को portal से permanently हटाना चाहते हैं? यह कार्रवाई वापस नहीं होगी।')){say('testOrderResetMsg','आपने deletion cancel किया। कोई Order delete नहीं हुआ।',true);return;}
+ if(!confirm('अंतिम पुष्टि: सभी Orders delete होंगे। Products, Customers और Saved Bills सुरक्षित रहेंगे। क्या जारी रखें?')){say('testOrderResetMsg','आपने deletion cancel किया। कोई Order delete नहीं हुआ।',true);return;}
+ const btn=$('deleteAllTestOrders');if(btn){btn.disabled=true;btn.textContent='Deleting…';}
  try{
-  const snap=await db.collection('orders').get();let batch=db.batch(),n=0,total=0;
-  for(const d of snap.docs){batch.delete(d.ref);n++;total++;if(n===400){await batch.commit();batch=db.batch();n=0;}}
-  if(n)await batch.commit();
-  orders=[];renderOrders();renderBillingQueue();renderBillingSummary();
+  let total=0,last=null;
+  // Delete in Firestore-safe batches. Page through the collection to avoid a single oversized batch.
+  while(true){
+   let query=db.collection('orders').orderBy(firebase.firestore.FieldPath.documentId()).limit(400);
+   if(last)query=query.startAfter(last);
+   const snap=await query.get();
+   if(snap.empty)break;
+   const batch=db.batch();
+   snap.docs.forEach(d=>batch.delete(d.ref));
+   await batch.commit();
+   total+=snap.size;
+   last=snap.docs[snap.docs.length-1];
+   if(snap.size<400)break;
+  }
+  orders=[];
+  if(typeof renderOrders==='function')renderOrders();
+  if(typeof renderBillingQueue==='function')renderBillingQueue();
+  if(typeof renderBillingSummary==='function')renderBillingSummary();
   ['totalOrders','todayOrders','pendingOrders','completedOrders','cancelledOrders'].forEach(id=>{if($(id))$(id).textContent='0';});
-  say('testOrderResetMsg',`Deleted ${total} testing orders from the portal.`);
- }catch(e){say('testOrderResetMsg','Could not delete orders: '+e.message,true);}
- finally{if(btn)btn.disabled=false;}
+  if($('totalOrderValue'))$('totalOrderValue').textContent='₹0.00';
+  if($('todayOrderAmount'))$('todayOrderAmount').textContent='₹0.00';
+  say('testOrderResetMsg',`सफलतापूर्वक ${total} पुराने Orders delete कर दिए गए। Products, Customers और Saved Bills सुरक्षित हैं।`);
+ }catch(e){
+  say('testOrderResetMsg','Orders delete नहीं हुए: '+(e.code?e.code+' — ':'')+e.message,true);
+ }finally{
+  if(btn){btn.disabled=false;btn.textContent='Delete All Existing Test Orders';}
+ }
 }
 async function clearPreviousBillingRecords(){
  if(!confirm('क्या आप पुराने invoice numbers और billing counters हटाना चाहते हैं? Orders सुरक्षित रहेंगे.'))return;
