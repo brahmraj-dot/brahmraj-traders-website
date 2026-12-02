@@ -286,6 +286,20 @@ body{background:#eef2fa;color:#122b5c;font-family:Arial,Helvetica,sans-serif}
 .invoice-number-link{background:none!important;color:#145da0!important;text-decoration:underline!important;padding:0!important;box-shadow:none!important;font-weight:800}
 .danger{background:#a62d2d!important;color:#fff!important;border:0!important}
 @media(max-width:760px){.manual-bill-editor .fields{grid-template-columns:1fr}}
+
+.gst-item-table{width:100%;border-collapse:collapse;min-width:980px;background:#fff}
+.gst-item-table th{background:#173b70;color:#fff;padding:10px 8px;text-align:left;white-space:nowrap}
+.gst-item-table td{border:1px solid #dce4ef;padding:7px;vertical-align:top}
+.gst-item-table input{width:100%;min-width:72px;padding:8px;border:1px solid #ccd7e5;border-radius:7px}
+.gst-item-table .item-name{min-width:220px}
+.gst-item-table .item-hsn{min-width:92px}
+.gst-item-table .item-qty{min-width:64px}
+.gst-item-table .item-price{min-width:105px}
+.gst-item-table .item-gst{min-width:95px}
+.gst-item-scroll{overflow-x:auto;border:1px solid #dce4ef;border-radius:10px}
+.item-add-new{display:inline-block;margin-top:5px;padding:5px 9px!important;font-size:12px!important;background:#fff5e8!important;color:#9a4d00!important;border:1px solid #efc58c!important;box-shadow:none!important}
+.item-match-note{font-size:11px;color:#68788e;margin-top:4px}
+@media print{.gst-item-table{min-width:0}}
 </style>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script></head><body>
 <header class="brand-header"><div class="brand-logo-wrap"><img class="brand-logo-img" src="Brahmraj-logo.png" alt="Brahmraj Traders Logo"></div><div class="brand-mark">B</div><div class="brand-name"><strong>Brahmraj</strong><b>Traders</b></div><div class="brand-title"><h1>BRAHMRAJ TRADERS</h1><span>ADMIN DASHBOARD</span></div><div class="brand-user"><span class="user-dot">●</span><span>Admin</span><button id="logout" class="logout-btn" hidden>Logout</button></div></header><div class="wrap"><section id="login" class="card"><h2>Admin Login</h2><form id="loginForm"><label>Email</label><input id="email" type="email" required value="brahmrajtraders@gmail.com"><br><br><label>Password</label><input id="password" type="password" required><br><br><button>Login</button><p id="loginMsg"></p></form></section><main id="app"><div id="saveToast" role="status" aria-live="polite"></div><div class="portal-layout"><aside class="sidebar"><div class="side-label">MAIN MENU</div><nav class="admin-nav" aria-label="Admin management sections">
@@ -335,8 +349,11 @@ body{background:#eef2fa;color:#122b5c;font-family:Arial,Helvetica,sans-serif}
   <label>Order Reference<input id="manualOrderRef" placeholder="Optional / manual bill"></label>
  </div>
  <label style="display:block;margin-top:12px">Billing Address<textarea id="manualCustomerAddress" rows="2" placeholder="Customer billing address"></textarea></label>
- <label style="display:block;margin-top:12px">Bill Items <small>(one item per line: Product Name | Qty | Unit Price including GST | MRP)</small>
- <textarea id="manualBillItems" rows="6" placeholder="Example: LAPCARE USB Cable | 2 | 550 | 699"></textarea></label>
+ <div class="gst-items-wrap" style="margin-top:14px">
+  <div class="billing-heading"><div><h3>Bill Items</h3><p>Website के Products में से चुनें। Product न मिले तो Add New से नया item जोड़ें।</p></div><button type="button" class="secondary" id="addBillItemRow">＋ Add Item</button></div>
+  <datalist id="websiteProductChoices">${products.map(p=>`<option value="${esc(p.name)}"></option>`).join('')}</datalist><div id="manualBillItemsTable"></div>
+  <textarea id="manualBillItems" rows="2" hidden></textarea>
+ </div>
  <label style="display:block;margin-top:12px">Notes / Terms<textarea id="manualBillNotes" rows="2" placeholder="Optional notes"></textarea></label>
  <label id="manualEditReasonWrap" style="display:block;margin-top:12px" hidden>Reason for Edit (required)<input id="manualEditReason" placeholder="Why is this bill being changed?"></label>
  <div class="manual-bill-footer"><div id="manualBillStatus" class="status"></div><button type="button" id="saveManualBill">Save Bill</button></div>
@@ -367,7 +384,7 @@ body{background:#eef2fa;color:#122b5c;font-family:Arial,Helvetica,sans-serif}
 <section id="section-customers" class="card admin-section" hidden><h2>Customer Management</h2><div id="customers">Loading customers…</div></section>
 <section id="section-reports" class="card admin-section" hidden><h2>Reports</h2><div id="reports">Order and sales summary will appear here.</div></section></div></div></main></div>
 <script>(()=>{const cfg={apiKey:"AIzaSyC3Oxy0gyHILZXlyzXlfcWY8l_3ANIlTgQ",authDomain:"brahmraj-traders.firebaseapp.com",projectId:"brahmraj-traders",storageBucket:"brahmraj-traders.firebasestorage.app",messagingSenderId:"1062860052045",appId:"1:1062860052045:web:a5c561378520f0c94bae04",measurementId:"G-2VV7KSBLXS"};if(!firebase.apps.length)firebase.initializeApp(cfg);const auth=firebase.auth(),db=firebase.firestore(),$=id=>document.getElementById(id);const dateEl=document.getElementById('dashboardDate');if(dateEl){const now=new Date();dateEl.textContent=now.toLocaleDateString('en-GB',{weekday:'short',day:'2-digit',month:'short',year:'numeric'});}let products=[],orders=[],customers=[],orderFilter='all';const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));const pid=n=>'p_'+Array.from(new TextEncoder().encode(n)).map(b=>b.toString(16).padStart(2,'0')).join('');const say=(id,t,bad=false)=>{const e=$(id);if(e){e.textContent=t;e.className=bad?'status err':'status';}};const toast=(message,bad=false)=>{const e=$('saveToast');if(e){e.textContent=message;e.className=bad?'bad':'ok';e.style.display='block';e.scrollIntoView({behavior:'smooth',block:'nearest'});}};async function admin(u){const s=await db.collection('admin').doc(u.uid).get();return s.exists&&s.data().role==='admin'}
-async function loadProducts(){const r=await fetch('products.html',{cache:'no-store'});if(!r.ok)throw Error('products.html file not found');const doc=new DOMParser().parseFromString(await r.text(),'text/html');products=[...doc.querySelectorAll('.product-item')].map(e=>({name:e.dataset.name||'',category:e.dataset.category||'',type:e.dataset.productType||'',description:e.dataset.description||'',specs:(e.dataset.specs||'').split('|').filter(Boolean),compatibility:e.dataset.compatibility||'',mrp:e.dataset.mrp||'',offer:e.dataset.offerPrice||'',purchasePrice:'',image:e.querySelector('img')?.getAttribute('src')||''})).filter(p=>p.name);const [ps,ds]=await Promise.all([db.collection('productPrices').get(),db.collection('productDetails').get()]);ps.forEach(d=>{const v=d.data(),p=products.find(x=>x.name===v.productName);if(p){p.mrp=v.mrp??p.mrp;p.offer=v.offerPrice??p.offer;p.purchasePrice=v.purchasePrice??p.purchasePrice;}});ds.forEach(d=>{const v=d.data(),p=products.find(x=>x.name===v.originalName||x.name===v.name);if(p)Object.assign(p,{name:v.name??p.name,category:v.category??p.category,description:v.description??p.description,specs:v.specs??p.specs,compatibility:v.compatibility??p.compatibility,image:v.image??p.image});});renderProducts();}
+async function loadProducts(){const r=await fetch('products.html',{cache:'no-store'});if(!r.ok)throw Error('products.html file not found');const doc=new DOMParser().parseFromString(await r.text(),'text/html');products=[...doc.querySelectorAll('.product-item')].map(e=>({name:e.dataset.name||'',category:e.dataset.category||'',type:e.dataset.productType||'',description:e.dataset.description||'',specs:(e.dataset.specs||'').split('|').filter(Boolean),compatibility:e.dataset.compatibility||'',mrp:e.dataset.mrp||'',offer:e.dataset.offerPrice||'',hsn:e.dataset.hsn||'',purchasePrice:'',image:e.querySelector('img')?.getAttribute('src')||''})).filter(p=>p.name);const [ps,ds]=await Promise.all([db.collection('productPrices').get(),db.collection('productDetails').get()]);ps.forEach(d=>{const v=d.data(),p=products.find(x=>x.name===v.productName);if(p){p.mrp=v.mrp??p.mrp;p.offer=v.offerPrice??p.offer;p.purchasePrice=v.purchasePrice??p.purchasePrice;}});ds.forEach(d=>{const v=d.data(),p=products.find(x=>x.name===v.originalName||x.name===v.name);if(p)Object.assign(p,{name:v.name??p.name,category:v.category??p.category,description:v.description??p.description,specs:v.specs??p.specs,compatibility:v.compatibility??p.compatibility,image:v.image??p.image});});renderProducts();}
 function renderProducts(){const q=$('productSearch').value.toLowerCase();$('products').innerHTML=products.filter(p=>(p.name+' '+p.category+' '+p.type).toLowerCase().includes(q)).map(p=>{let id=pid(p.name);return `<article class="product"><img src="${esc(p.image)}" alt="${esc(p.name)}"><div><div class="pname">${esc(p.name)}</div><div class="meta">${esc(p.category)} · ${esc(p.type)}</div><p class="price-summary"><span class="price-item price-mrp"><strong>MRP:</strong> ₹${esc(p.mrp)}</span><span class="price-separator">|</span><span class="price-item price-purchase"><strong>Purchase Amount:</strong> ${p.purchasePrice!==''&&p.purchasePrice!=null?'₹'+esc(p.purchasePrice):'Not Set'}</span><span class="price-separator">|</span><span class="price-item price-offer"><strong>Offer Price:</strong> ${p.offer?'₹'+esc(p.offer):'Price on Request'}</span></p><div class="meta">${esc(p.description)}</div></div><div><button data-edit="${esc(id)}">Edit Details</button></div><div class="edit" id="edit-${esc(id)}"><div class="fields"><label>Product Name<input id="name-${id}" value="${esc(p.name)}"></label><label>Category<input id="cat-${id}" value="${esc(p.category)}"></label><label>Product Type<input id="type-${id}" value="${esc(p.type)}"></label><label>MRP<input id="mrp-${id}" value="${esc(p.mrp)}"></label><label>Purchase Price (Admin Only)<input type="number" min="0" step="0.01" id="purchase-${id}" value="${esc(p.purchasePrice||'')}"></label><label>Offer Price<input id="offer-${id}" value="${esc(p.offer)}"></label><label>Main Photo URL<input id="image-${id}" value="${esc(p.image)}"></label><label style="grid-column:1/-1">Description<textarea id="desc-${id}">${esc(p.description)}</textarea></label><label style="grid-column:1/-1">Specifications (one per line)<textarea id="specs-${id}">${esc(p.specs.join('\n'))}</textarea></label><label style="grid-column:1/-1">Printer Compatibility<textarea id="compat-${id}">${esc(p.compatibility)}</textarea></label></div><p><button data-save="${esc(id)}">Save All Changes</button> <button class="secondary" data-cancel="${esc(id)}">Cancel</button><span id="msg-${esc(id)}" class="status"></span></p></div></article>`}).join('')||'<p>No products found.</p>';
 $('products').querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=> $('edit-'+b.dataset.edit).classList.toggle('open'));$('products').querySelectorAll('[data-cancel]').forEach(b=>b.onclick=()=> $('edit-'+b.dataset.cancel).classList.remove('open'));$('products').querySelectorAll('[data-save]').forEach(b=>b.onclick=async()=>{const id=b.dataset.save,p=products.find(x=>pid(x.name)===id);if(!p)return;const name=$('name-'+id).value.trim(),mrp=$('mrp-'+id).value.trim(),offer=$('offer-'+id).value.trim(),purchase=$('purchase-'+id).value.trim();if(!name||!/^[0-9]+(\.[0-9]{1,2})?$/.test(mrp)|| (offer&&!/^[0-9]+(\.[0-9]{1,2})?$/.test(offer))||(purchase&&!/^[0-9]+(\.[0-9]{1,2})?$/.test(purchase))){say('msg-'+id,'Name, MRP or Offer Price is invalid.',true);return;}b.disabled=true;try{await db.collection('productPrices').doc(pid(p.name)).set({productName:name,mrp,offerPrice:offer,purchasePrice:purchase,updatedAt:firebase.firestore.FieldValue.serverTimestamp(),updatedBy:auth.currentUser.uid},{merge:true});await db.collection('productDetails').doc(pid(p.name)).set({originalName:p.name,name,category:$('cat-'+id).value.trim(),productType:$('type-'+id).value.trim(),description:$('desc-'+id).value.trim(),specs:$('specs-'+id).value.split('\n').map(x=>x.trim()).filter(Boolean),compatibility:$('compat-'+id).value.trim(),image:$('image-'+id).value.trim(),updatedAt:firebase.firestore.FieldValue.serverTimestamp(),updatedBy:auth.currentUser.uid},{merge:true});p.name=name;p.mrp=mrp;p.offer=offer;p.purchasePrice=purchase;p.category=$('cat-'+id).value.trim();p.description=$('desc-'+id).value.trim();p.image=$('image-'+id).value.trim();p.specs=$('specs-'+id).value.split('\n').filter(Boolean);p.compatibility=$('compat-'+id).value.trim();renderProducts();toast('✓ Product details and prices saved successfully. Customer website will show the updated details after refresh.');const savedEdit=$('edit-'+pid(name));if(savedEdit)savedEdit.classList.add('open'); }catch(e){say('msg-'+id,'Save failed: '+e.message,true);toast('Save failed: '+e.message,true);}finally{b.disabled=false;}});}
 function dateOf(o){let d=o.createdAt?.toDate?o.createdAt.toDate():o.createdAt?.seconds?new Date(o.createdAt.seconds*1000):null;return d;}
@@ -463,10 +480,62 @@ let manualInvoicesCache=[];
 const manualMoney=v=>{const n=Number(String(v??0).replace(/[^0-9.-]/g,''));return Number.isFinite(n)?n:0;};
 function manualDateKey(value){if(!value)return '';const d=new Date(value+'T12:00:00');return Number.isNaN(d.getTime())?'':d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');}
 function manualMonthLabel(key){const [y,m]=key.split('-').map(Number);return new Date(y,m-1,1).toLocaleDateString('en-IN',{month:'long',year:'numeric'});}
-function parseManualLines(text){return String(text||'').split(/\r?\n/).map(line=>line.trim()).filter(Boolean).map(line=>{const p=line.split('|').map(x=>x.trim());return {name:p[0]||'Item',qty:Math.max(1,Number(p[1]||1)),unitPrice:manualMoney(p[2]),mrp:manualMoney(p[3]||0)};});}
+
+let manualBillRows=[];
+let manualBillRowCounter=0;
+function gstInclusiveDefaultPrice(p){
+ const raw=manualMoney(p?.offer||p?.mrp||0);
+ return raw>0?Number((raw/1.18).toFixed(2)):0;
+}
+function makeManualBillRow(item={}){
+ return {rowId:++manualBillRowCounter,name:item.name||'',hsn:item.hsn||item.hsnCode||'',qty:Number(item.qty||1),mrp:manualMoney(item.mrp||0),unitPriceExcl:manualMoney(item.unitPriceExcl!==undefined?item.unitPriceExcl:(manualMoney(item.unitPrice)/1.18)),gstRate:Number(item.gstRate??18),isNew:!!item.isNew};
+}
+function billRowMath(row){
+ const qty=Math.max(0,Number(row.qty||0)),base=Math.max(0,Number(row.unitPriceExcl||0))*qty;
+ const gst=base*Math.max(0,Number(row.gstRate||0))/100;
+ return {base,gst,total:base+gst};
+}
+function renderManualBillRows(){
+ const host=$('manualBillItemsTable');if(!host)return;
+ const rows=manualBillRows.map(row=>{
+  const productMatch=products.find(p=>p.name.toLowerCase()===String(row.name||'').trim().toLowerCase());
+  const math=billRowMath(row),rid=row.rowId;
+  return `<tr data-bill-row="${rid}">
+   <td>${manualBillRows.indexOf(row)+1}</td>
+   <td><input class="item-name" data-item-field="name" data-row="${rid}" list="websiteProductChoices" placeholder="Type / select product" value="${esc(row.name)}"><div class="item-match-note">${productMatch?'Website product matched':row.name?'New item — add manually':'Select a website product or type a name'}</div>${row.name&&!productMatch?`<button type="button" class="item-add-new" data-add-new="${rid}">＋ Add New Item</button>`:''}</td>
+   <td><input class="item-hsn" data-item-field="hsn" data-row="${rid}" placeholder="HSN code" value="${esc(row.hsn)}"></td>
+   <td><input class="item-qty" data-item-field="qty" data-row="${rid}" type="number" min="1" step="1" value="${esc(row.qty)}"></td>
+   <td><input class="item-price" data-item-field="mrp" data-row="${rid}" type="number" min="0" step="0.01" value="${esc(row.mrp)}" placeholder="MRP"></td>
+   <td><input class="item-price" data-item-field="unitPriceExcl" data-row="${rid}" type="number" min="0" step="0.01" value="${esc(row.unitPriceExcl)}" placeholder="Excl. GST"></td>
+   <td><input class="item-gst" data-item-field="gstRate" data-row="${rid}" type="number" min="0" step="0.01" value="${esc(row.gstRate)}" title="GST rate %"><small>${moneyINR(math.gst)}</small></td>
+   <td><b>${moneyINR(math.total)}</b></td>
+   <td><button type="button" class="secondary" data-remove-bill-row="${rid}">×</button></td>
+  </tr>`;
+ }).join('');
+ host.innerHTML=`<div class="gst-item-scroll"><table class="gst-item-table"><thead><tr><th>SN</th><th>Particular</th><th>HSN</th><th>QTY</th><th>MRP</th><th>Unit Price (Excl. GST)</th><th>GST Amount</th><th>Amount</th><th></th></tr></thead><tbody>${rows||'<tr><td colspan="9">No items. Add an item to begin.</td></tr>'}</tbody></table></div><p class="section-hint">Unit Price यहाँ GST के बिना दर्ज होगा। GST Amount अलग से calculate होगा।</p>`;
+ host.querySelectorAll('[data-item-field]').forEach(el=>el.addEventListener('change',()=>{
+  const row=manualBillRows.find(x=>x.rowId===Number(el.dataset.row));if(!row)return;
+  const field=el.dataset.itemField;row[field]=field==='name'||field==='hsn'?el.value:Number(el.value||0);
+  if(field==='name'){
+   const p=products.find(x=>x.name.toLowerCase()===el.value.trim().toLowerCase());
+   if(p){row.name=p.name;row.mrp=manualMoney(p.mrp);row.unitPriceExcl=gstInclusiveDefaultPrice(p);row.hsn=p.hsn||p.hsnCode||'';row.isNew=false;}
+   else row.isNew=!!el.value.trim();
+  }
+  renderManualBillRows();
+ }));
+ host.querySelectorAll('[data-add-new]').forEach(b=>b.onclick=()=>{
+  const row=manualBillRows.find(x=>x.rowId===Number(b.dataset.addNew));if(!row)return;
+  row.isNew=true;
+  renderManualBillRows();
+  const target=host.querySelector(`[data-row="${row.rowId}"][data-item-field="hsn"]`);target?.focus();
+ });
+ host.querySelectorAll('[data-remove-bill-row]').forEach(b=>b.onclick=()=>{manualBillRows=manualBillRows.filter(x=>x.rowId!==Number(b.dataset.removeBillRow));renderManualBillRows();});
+}
+function addManualBillRow(item={}){manualBillRows.push(makeManualBillRow(item));renderManualBillRows();}
+function parseManualLines(text){return manualBillRows.map(r=>{const m=billRowMath(r);return {name:r.name,hsn:r.hsn,qty:Number(r.qty||0),mrp:Number(r.mrp||0),unitPriceExcl:Number(r.unitPriceExcl||0),gstRate:Number(r.gstRate??18),gstAmount:m.gst,amount:m.total,isNew:r.isNew};}).filter(x=>x.name.trim());}
 function manualBillPayload(){
- const items=parseManualLines($('manualBillItems').value);
- return {billType:$('manualBillType').value,invoiceDate:$('manualBillDate').value,customerName:$('manualCustomerName').value.trim(),customerMobile:$('manualCustomerMobile').value.trim(),customerGSTIN:$('manualCustomerGSTIN').value.trim(),customerAddress:$('manualCustomerAddress').value.trim(),orderRef:$('manualOrderRef').value.trim(),items,notes:$('manualBillNotes').value.trim(),total:items.reduce((a,x)=>a+x.qty*x.unitPrice,0)};
+ const items=parseManualLines('');
+ return {billType:$('manualBillType').value,invoiceDate:$('manualBillDate').value,customerName:$('manualCustomerName').value.trim(),customerMobile:$('manualCustomerMobile').value.trim(),customerGSTIN:$('manualCustomerGSTIN').value.trim(),customerAddress:$('manualCustomerAddress').value.trim(),orderRef:$('manualOrderRef').value.trim(),items,notes:$('manualBillNotes').value.trim(),total:items.reduce((a,x)=>a+x.amount,0)};
 }
 function openManualBillEditor(doc=null){
  editingManualBillId=doc?.id||null;
@@ -479,7 +548,7 @@ function openManualBillEditor(doc=null){
  $('manualCustomerGSTIN').value=doc?.customerGSTIN||'';
  $('manualOrderRef').value=doc?.orderRef||'';
  $('manualCustomerAddress').value=doc?.customerAddress||'';
- $('manualBillItems').value=(doc?.items||[]).map(x=>[x.name,x.qty,x.unitPrice,x.mrp||0].join(' | ')).join('\n');
+ manualBillRows=[];(doc?.items||[]).forEach(x=>manualBillRows.push(makeManualBillRow(x)));if(!manualBillRows.length)addManualBillRow();else renderManualBillRows();
  $('manualBillNotes').value=doc?.notes||'';
  $('manualEditReasonWrap').hidden=!doc;
  $('manualEditReason').value='';
@@ -496,7 +565,7 @@ function openManualBillEditorFromOrder(o,type){
  $('manualCustomerAddress').value=[o.deliveryAddress,o.city,o.state,o.pincode,o.landmark].filter(Boolean).join(', ');
  $('manualCustomerGSTIN').value=o.customerGSTIN||o.gstin||'';
  $('manualOrderRef').value=o.id;
- $('manualBillItems').value=(o.items||[]).map(x=>[x.name||x.productName||'Item',Number(x.qty||x.quantity||1),Number(x.price??x.offerPrice??x.unitPrice??x.amount??0),Number(x.mrp??x.listPrice??x.mrpPrice??0)].join(' | ')).join('\n');
+ manualBillRows=[];(o.items||[]).forEach(x=>{const p=products.find(p=>p.name.toLowerCase()===(x.name||x.productName||'').toLowerCase());const inclusive=manualMoney(x.price??x.offerPrice??x.unitPrice??x.amount??0);manualBillRows.push(makeManualBillRow({name:x.name||x.productName||'Item',qty:Number(x.qty||x.quantity||1),mrp:Number(x.mrp??x.listPrice??x.mrpPrice??p?.mrp??0),unitPriceExcl:Number((inclusive/1.18).toFixed(2)),gstRate:18,hsn:p?.hsn||''}));});if(!manualBillRows.length)addManualBillRow();else renderManualBillRows();
  $('manualBillDate').value='';
  $('manualBillStatus').textContent='Order details loaded. Invoice Date manually भरें और Save Bill दबाएँ।';
 }
@@ -508,8 +577,8 @@ async function nextManualInvoiceNumber(year){
 async function saveManualBill(){
  const data=manualBillPayload();
  if(!data.invoiceDate){say('manualBillStatus','Invoice Date manually भरना जरूरी है।',true);$('manualBillDate').focus();return;}
- if(!data.items.length){say('manualBillStatus','कम-से-कम एक Bill Item दर्ज करें।',true);$('manualBillItems').focus();return;}
- if(data.items.some(x=>!x.name||x.unitPrice<0||x.qty<1)){say('manualBillStatus','Bill Items का विवरण जाँचें।',true);return;}
+ if(!data.items.length){say('manualBillStatus','कम-से-कम एक Bill Item दर्ज करें।',true);return;}
+ if(data.items.some(x=>!x.name||x.unitPriceExcl<0||x.qty<1)){say('manualBillStatus','Particular, QTY और Unit Price जाँचें।',true);return;}
  const btn=$('saveManualBill');btn.disabled=true;
  try{
   if(editingManualBillId){
@@ -532,15 +601,20 @@ async function loadManualInvoices(){
  const snap=await db.collection('manualInvoices').orderBy('createdAt','desc').limit(1000).get();
  manualInvoicesCache=snap.docs.map(d=>({id:d.id,...d.data()}));
 }
+
 function printManualInvoice(doc){
- const items=doc.items||[],total=manualMoney(doc.total??items.reduce((a,x)=>a+manualMoney(x.qty)*manualMoney(x.unitPrice),0));
- const gst=doc.billType==='GST Tax Invoice'?total*18/118:0;
+ const items=doc.items||[],total=manualMoney(doc.total??items.reduce((a,x)=>a+manualMoney(x.amount),0));
+ const gstTotal=items.reduce((a,x)=>a+manualMoney(x.gstAmount??(manualMoney(x.qty)*manualMoney(x.unitPriceExcl)*manualMoney(x.gstRate||18)/100)),0);
  const fmt=v=>'₹'+manualMoney(v).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
+ const isGST=doc.billType==='GST Tax Invoice';
  const w=window.open('','_blank');if(!w){alert('PDF खोलने के लिए pop-up allow करें।');return;}
- const rows=items.map((x,i)=>`<tr><td>${i+1}</td><td>${esc(x.name)}</td><td>${manualMoney(x.qty)}</td><td>${fmt(x.mrp)}</td><td>${fmt(x.unitPrice)}</td><td>${fmt(doc.billType==='GST Tax Invoice'?manualMoney(x.qty)*manualMoney(x.unitPrice)*18/118:0)}</td><td>${fmt(manualMoney(x.qty)*manualMoney(x.unitPrice))}</td></tr>`).join('');
- w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${esc(doc.invoiceNumber||'Bill')}</title><style>body{font:13px Arial;color:#1d3027;margin:0;background:#f3f6f3}.sheet{max-width:900px;margin:20px auto;background:white;padding:28px;border:1px solid #dce5de}.head{display:flex;justify-content:space-between;border-bottom:4px solid #174734;padding-bottom:14px}.brand{font-size:25px;font-weight:800;color:#174734}.kind{font-size:20px;font-weight:800;text-align:right}.meta{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:16px 0}.box{border:1px solid #dce5de;border-radius:8px;padding:12px;line-height:1.8}table{width:100%;border-collapse:collapse;margin-top:14px}th{background:#174734;color:white}td,th{padding:9px;border:1px solid #dce5de;text-align:left}.sum{text-align:right;font-size:17px;font-weight:bold;margin-top:18px}.muted{color:#65766c;font-size:11px}@media print{body{background:white}.sheet{margin:0;border:0}@page{size:A4;margin:12mm}}</style></head><body><main class="sheet"><div class="head"><div><div class="brand">BRAHMRAJ TRADERS</div><div class="muted">Farrukhabad, Uttar Pradesh · Operational: Lucknow, Uttar Pradesh<br>7800051151 · brahmrajtraders@gmail.com · GSTIN: 09JCMPK6538N1ZK</div></div><div class="kind">${esc(doc.billType||'Bill')}<div class="muted">Invoice No: ${esc(doc.invoiceNumber||'—')}</div><div class="muted">Invoice Date: ${esc(doc.invoiceDate||'—')}</div></div></div><div class="meta"><div class="box"><b>Bill To</b><br>${esc(doc.customerName||'')||' '}<br>${esc(doc.customerMobile||'')}<br>${esc(doc.customerGSTIN||'')}<br>${esc(doc.customerAddress||'')}</div><div class="box"><b>Reference</b><br>Order Ref: ${esc(doc.orderRef||'Manual Bill')}<br>Created: ${esc(doc.createdAt?.toDate?doc.createdAt.toDate().toLocaleString('en-IN'):'—')}</div></div><table><thead><tr><th>SN</th><th>Particulars</th><th>Qty</th><th>MRP</th><th>Unit Price</th><th>GST Included</th><th>Amount</th></tr></thead><tbody>${rows}</tbody></table><div class="sum">Total: ${fmt(total)}<br><span class="muted">GST component included (where applicable): ${fmt(gst)}</span></div><p class="muted">${esc(doc.notes||'')}</p></main><script>window.onload=()=>window.print()<\/script></body></html>`);
+ const rows=items.map((x,i)=>`<tr><td>${i+1}</td><td>${esc(x.name)}</td>${isGST?`<td>${esc(x.hsn||'')}</td>`:''}<td>${manualMoney(x.qty)}</td><td>${fmt(x.mrp)}</td><td>${fmt(x.unitPriceExcl)}</td>${isGST?`<td>${fmt(x.gstAmount)}</td>`:`<td>${fmt(x.amount)}</td>`}</tr>`).join('');
+ const headings=isGST?'<th>SN</th><th>Particular</th><th>HSN</th><th>QTY</th><th>MRP</th><th>Unit Price (Excl. GST)</th><th>GST Amount</th>':'<th>SN</th><th>Particular</th><th>QTY</th><th>MRP</th><th>Unit Price</th><th>Amount</th>';
+ const taxable=items.reduce((a,x)=>a+manualMoney(x.qty)*manualMoney(x.unitPriceExcl),0);
+ w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${esc(doc.invoiceNumber||'Bill')}</title><style>body{font:13px Arial;color:#1d3027;margin:0;background:#f3f6f3}.sheet{max-width:900px;margin:20px auto;background:white;padding:28px;border:1px solid #dce5de}.head{display:flex;justify-content:space-between;border-bottom:4px solid #174734;padding-bottom:14px}.brand{font-size:25px;font-weight:800;color:#174734}.kind{font-size:20px;font-weight:800;text-align:right}.meta{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:16px 0}.box{border:1px solid #dce5de;border-radius:8px;padding:12px;line-height:1.8}table{width:100%;border-collapse:collapse;margin-top:14px}th{background:#174734;color:white}td,th{padding:9px;border:1px solid #dce5de;text-align:left;vertical-align:top}.sum{text-align:right;font-size:15px;font-weight:bold;margin-top:18px}.muted{color:#65766c;font-size:11px}@media print{body{background:white}.sheet{margin:0;border:0}@page{size:A4;margin:12mm}}</style></head><body><main class="sheet"><div class="head"><div><div class="brand">BRAHMRAJ TRADERS</div><div class="muted">Farrukhabad, Uttar Pradesh · Operational: Lucknow, Uttar Pradesh<br>7800051151 · brahmrajtraders@gmail.com · GSTIN: 09JCMPK6538N1ZK</div></div><div class="kind">${esc(doc.billType||'Bill')}<div class="muted">Invoice No: ${esc(doc.invoiceNumber||'—')}</div><div class="muted">Invoice Date: ${esc(doc.invoiceDate||'—')}</div></div></div><div class="meta"><div class="box"><b>Bill To</b><br>${esc(doc.customerName||'')}<br>${esc(doc.customerMobile||'')}<br>${esc(doc.customerGSTIN||'')}<br>${esc(doc.customerAddress||'')}</div><div class="box"><b>Reference</b><br>Order Ref: ${esc(doc.orderRef||'Manual Bill')}<br>Created: ${esc(doc.createdAt?.toDate?doc.createdAt.toDate().toLocaleString('en-IN'):'—')}</div></div><table><thead><tr>${headings}</tr></thead><tbody>${rows||`<tr><td colspan="${isGST?7:6}">No items</td></tr>`}</tbody></table><div class="sum">${isGST?`Taxable Value: ${fmt(taxable)}<br>GST Amount: ${fmt(gstTotal)}<br>`:''}Total Amount: ${fmt(total)}</div><p class="muted">${esc(doc.notes||'')}</p></main><script>window.onload=()=>window.print()<\/script></body></html>`);
  w.document.close();
 }
+
 function renderInvoiceHistory(){
  const host=$('invoiceMonthList');if(!host)return;
  const q=($('invoiceHistorySearch')?.value||'').toLowerCase();
@@ -648,7 +722,7 @@ async function clearPreviousBillingRecords(){
 
 async function start(u){if(!await admin(u)){await auth.signOut();$('loginMsg').textContent='This account is not authorised as Admin.';return;}$('login').style.display='none';$('app').style.display='block';$('logout').hidden=false;try{await Promise.all([loadProducts(),loadOrders(),loadCustomers(),loadPaymentSubmissions()]);document.querySelectorAll('.admin-section').forEach(s=>s.hidden=true);document.querySelectorAll('.admin-nav .nav-btn').forEach(b=>b.classList.toggle('active',b.dataset.section==='dashboard'));const hint=document.querySelector('.section-hint');if(hint)hint.style.display='';}catch(e){alert('Dashboard load error: '+e.message)}}$('loginForm').onsubmit=async e=>{e.preventDefault();try{let c=await auth.signInWithEmailAndPassword($('email').value.trim(),$('password').value);await start(c.user)}catch(e){$('loginMsg').textContent=e.message}};$('logout').onclick=()=>auth.signOut();$('productSearch').oninput=renderProducts;$('orderSearch').oninput=renderOrders;
 $('billingSearch').oninput=renderBillingQueue;
-$('openBlankBill').onclick=()=>openManualBillEditor();
+$('openBlankBill').onclick=()=>openManualBillEditor();$('addBillItemRow').onclick=()=>addManualBillRow();
 $('closeManualBill').onclick=closeManualBillEditor;
 $('saveManualBill').onclick=saveManualBill;
 $('invoiceHistorySearch').oninput=renderInvoiceHistory;
