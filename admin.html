@@ -279,7 +279,7 @@ body{background:#eef2fa;color:#122b5c;font-family:Arial,Helvetica,sans-serif}
 .manual-bill-editor label{font-weight:700;color:#24405f}
 .manual-bill-editor input,.manual-bill-editor select,.manual-bill-editor textarea{display:block;width:100%;margin-top:6px;padding:10px;border:1px solid #ccd7e5;border-radius:8px;background:#fff;color:#203047}
 .manual-bill-footer{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:14px;flex-wrap:wrap}
-.manual-bill-footer button{background:linear-gradient(120deg,#123b72,#2466a8)!important}
+.manual-bill-footer button{background:linear-gradient(120deg,#123b72,#2466a8)!important;color:#fff!important}.manual-bill-footer #saveManualBill{background:linear-gradient(120deg,#087f5b,#16a36f)!important;color:#fff!important;padding:13px 22px!important;font-weight:900!important;box-shadow:0 5px 14px #087f5b40!important}.manual-bill-footer #previewBlankBill{background:linear-gradient(120deg,#f59e0b,#ea580c)!important;color:#fff!important;padding:13px 22px!important;font-weight:900!important;box-shadow:0 5px 14px #ea580c40!important}.manual-bill-footer #saveManualBill:hover,.manual-bill-footer #previewBlankBill:hover{filter:brightness(1.08)}
 .invoice-month-card{width:100%;text-align:left;background:#fff!important;color:#17366d!important;border:1px solid #dbe4f4!important;border-radius:12px!important;padding:15px!important;margin:7px 0;box-shadow:0 3px 10px #17365b10!important}
 .invoice-month-card strong{font-size:16px}
 .invoice-month-card small{display:block;color:#68788e;margin-top:5px}
@@ -433,7 +433,7 @@ table.items .product{width:auto!important}
  </div>
  <label id="manualNotesWrap" style="display:block;margin-top:12px">Notes / Terms<textarea id="manualBillNotes" rows="2" placeholder="Optional notes"></textarea></label>
  <label id="manualEditReasonWrap" style="display:none;margin-top:12px">Reason for Edit (required)<input id="manualEditReason" placeholder="Why is this bill being changed?"></label>
- <div class="manual-bill-footer"><div id="manualBillStatus" class="status"></div><button type="button" id="previewBlankBill" class="secondary" hidden>Open Blank Invoice / Print</button><button type="button" id="saveManualBill">Save Bill</button></div>
+ <div class="manual-bill-footer"><div id="manualBillStatus" class="status"></div><button type="button" id="previewBlankBill" class="secondary" hidden>🖨 Open Blank Invoice / Print</button><button type="button" id="saveManualBill">💾 Save Bill</button></div>
 </div>
 
 <div id="billingQueue">Loading orders…</div>
@@ -712,7 +712,7 @@ function updateBlankBillMode(){
   if(el)el.hidden=blank;
  });
  const save=$('saveManualBill'),preview=$('previewBlankBill');
- if(save)save.hidden=blank;
+ if(save){save.hidden=false;save.textContent=blank?'💾 Save Blank Bill as Draft':(editingManualBillId?'💾 Save Changes':'💾 Save Bill');}
  if(preview)preview.hidden=!blank;
  if(blank){
   $('manualBillStatus').textContent='Blank Bill selected. No customer, date, product or other details are required. Open the blank invoice to print.';
@@ -761,7 +761,7 @@ function openManualBillEditor(doc=null){
  $('manualEditReasonWrap').style.display=doc?'block':'none';
  $('manualEditReason').value='';
  $('manualBillStatus').textContent='';
- $('saveManualBill').textContent=doc?'Save Changes':'Save Bill';
+ $('saveManualBill').textContent=doc?'💾 Save Changes':'💾 Save Bill';
  updateBlankBillMode();
  $('manualBillEditor').scrollIntoView({behavior:'smooth',block:'start'});
 }
@@ -807,27 +807,30 @@ async function nextRegularBillNumber(year){
 }
 async function saveManualBill(){
  const data=manualBillPayload();
- if(!data.invoiceDate){say('manualBillStatus','Invoice Date manually भरना जरूरी है।',true);$('manualBillDate').focus();return;}
- if(!data.items.length){say('manualBillStatus','कम-से-कम एक Bill Item दर्ज करें।',true);return;}
+ const isBlankDraft=data.billType==='Blank Bill';
+ if(!isBlankDraft&&!data.invoiceDate){say('manualBillStatus','Invoice Date manually भरना जरूरी है।',true);$('manualBillDate').focus();return;}
+ if(!isBlankDraft&&!data.items.length){say('manualBillStatus','कम-से-कम एक Bill Item दर्ज करें।',true);return;}
  if(data.items.some(x=>!x.name||x.unitPriceIncl===''||!Number.isFinite(Number(x.unitPriceIncl))||Number(x.unitPriceIncl)<0||x.qty<1)){say('manualBillStatus','Particular, QTY और Unit Price जाँचें। SN Optional है।',true);return;}
  const reason=editingManualBillId?$('manualEditReason').value.trim():'';
- if(editingManualBillId&&!reason){say('manualBillStatus','Edit करने का कारण लिखना जरूरी है।',true);$('manualEditReason').focus();return;}
+ if(editingManualBillId&&!isBlankDraft&&!reason){say('manualBillStatus','Edit करने का कारण लिखना जरूरी है।',true);$('manualEditReason').focus();return;}
  const btn=$('saveManualBill');btn.disabled=true;
  try{
   const now=firebase.firestore.FieldValue.serverTimestamp();
   if(editingManualBillId){
    const old=manualInvoicesCache.find(x=>x.id===editingManualBillId);
-   const audit=[...(old?.editHistory||[]),{action:'Edited',at:new Date().toISOString(),reason,by:auth.currentUser?.email||'Admin'}];
-   await db.collection('manualInvoices').doc(editingManualBillId).update({...data,editHistory:audit,updatedAt:now,updatedBy:auth.currentUser?.email||'Admin'});
-   say('manualBillStatus','Bill updated successfully.');
+   const audit=[...(old?.editHistory||[]),{action:isBlankDraft?'Blank Draft Saved':'Edited',at:new Date().toISOString(),reason:reason||'Blank draft saved',by:auth.currentUser?.email||'Admin'}];
+   let invoiceNumber=old?.invoiceNumber||'';
+   if(!invoiceNumber){const year=isBlankDraft?(new Date().getFullYear()):Number(data.invoiceDate.slice(0,4));invoiceNumber=data.billType==='Regular Bill'?await nextRegularBillNumber(year):await nextManualInvoiceNumber(year);}
+   await db.collection('manualInvoices').doc(editingManualBillId).update({...data,invoiceNumber,status:isBlankDraft?'DRAFT':(old?.status==='DRAFT'?'ACTIVE':(old?.status||'ACTIVE')),editHistory:audit,updatedAt:now,updatedBy:auth.currentUser?.email||'Admin'});
+   say('manualBillStatus',isBlankDraft?'Blank Bill Draft updated successfully.':'Bill updated successfully.');
   }else{
-   const year=Number(data.invoiceDate.slice(0,4));
-   const invoiceNumber=data.billType==='Regular Bill'?await nextRegularBillNumber(year):await nextManualInvoiceNumber(year);
-   await db.collection('manualInvoices').add({...data,invoiceNumber,createdAt:now,createdBy:auth.currentUser?.email||'Admin',updatedAt:now,updatedBy:auth.currentUser?.email||'Admin',editHistory:[]});
-   say('manualBillStatus','Bill saved successfully: '+invoiceNumber);
+   let invoiceNumber='';
+   {const year=isBlankDraft?(new Date().getFullYear()):Number(data.invoiceDate.slice(0,4));invoiceNumber=data.billType==='Regular Bill'?await nextRegularBillNumber(year):await nextManualInvoiceNumber(year);}
+   await db.collection('manualInvoices').add({...data,invoiceNumber,status:isBlankDraft?'DRAFT':'ACTIVE',createdAt:now,createdBy:auth.currentUser?.email||'Admin',updatedAt:now,updatedBy:auth.currentUser?.email||'Admin',editHistory:[]});
+   say('manualBillStatus',isBlankDraft?'Blank Bill saved as Draft. Invoice No.: '+invoiceNumber:'Bill saved successfully: '+invoiceNumber);
   }
   let masterWarning='';
-  try{await saveBillingMastersFromBill(data);}
+  try{if(!isBlankDraft)await saveBillingMastersFromBill(data);}
   catch(masterError){masterWarning=' Bill saved, but Customer/Product details could not be saved for next time ('+(masterError.code||masterError.message)+'). Firestore Rules में billingCustomers और billingProducts write permission दें।';}
   try{await loadManualInvoices();}catch(readError){masterWarning+=' Invoice History refresh नहीं हो सकी: '+(readError.code||readError.message);}
   renderInvoiceHistory();renderBillingSummary();
@@ -1272,6 +1275,7 @@ table.items td.amount {
  w.document.close();
 }
 function isManualInvoiceCancelled(doc){return ['cancelled','canceled','void','voided'].includes(String(doc?.status||doc?.invoiceStatus||'active').trim().toLowerCase());}
+function isManualInvoiceDraft(doc){return String(doc?.status||'').trim().toLowerCase()==='draft'||(doc?.billType==='Blank Bill'&&!doc?.invoiceNumber);}
 async function setManualInvoiceStatus(id,nextStatus){
  const doc=manualInvoicesCache.find(x=>x.id===id);if(!doc)return;
  const isCancel=nextStatus==='cancelled';
@@ -1290,9 +1294,9 @@ function renderInvoiceHistory(){
  const groups={};
  docs.forEach(x=>{const k=manualDateKey(x.invoiceDate)||'undated';(groups[k]??=[]).push(x);});
  if(!Object.keys(groups).length){host.innerHTML='<p class="section-hint">अभी कोई saved invoice नहीं है। Create Bill से Bill बनाएँ।</p>';return;}
- if(selectedInvoiceMonth&&selectedInvoiceMonth!=='undated'){
+ if(selectedInvoiceMonth){
   const arr=groups[selectedInvoiceMonth]||[];
-  host.innerHTML=`<p><button type="button" class="secondary" id="backInvoiceMonths">← All Months</button></p><h3>${esc(manualMonthLabel(selectedInvoiceMonth))}</h3>`+arr.map(x=>`<article class="invoice-history-item"><div><strong><button type="button" class="invoice-number-link" data-open-manual-pdf="${esc(x.id)}">${esc(x.invoiceNumber)}</button></strong><div class="invoice-history-meta">${esc(x.customerName||'Blank Bill')} · ${esc(x.orderRef||'Manual Bill')}<br>Date: ${esc(dateDMY(x.invoiceDate))} · Amount: ${moneyINR(x.total)} · Status: ${isManualInvoiceCancelled(x)?'CANCELLED':esc(String(x.status||'ACTIVE').toUpperCase())}<br>Created: ${esc(dateDMY(x.createdAt,true))} · Last Edited: ${esc(x.updatedAt?dateDMY(x.updatedAt,true):'Not edited')} · Edits: ${(x.editHistory||[]).length}</div></div><div class="invoice-action-row" style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="secondary" data-print-manual="${esc(x.id)}">Print</button><button type="button" class="secondary" data-pdf-manual="${esc(x.id)}">Save PDF</button><button type="button" data-edit-manual="${esc(x.id)}" ${isManualInvoiceCancelled(x)?'disabled':''}>Edit Bill</button>${isManualInvoiceCancelled(x)?`<button type="button" data-reactivate-manual="${esc(x.id)}">Reactivate</button>`:`<button type="button" style="background:#b42318;color:#fff" data-cancel-manual="${esc(x.id)}">Cancel</button>`}</div></article>`).join('')||'<p>No bills in this month.</p>';
+  host.innerHTML=`<p><button type="button" class="secondary" id="backInvoiceMonths">← All Months</button></p><h3>${esc(manualMonthLabel(selectedInvoiceMonth))}</h3>`+arr.map(x=>`<article class="invoice-history-item"><div><strong><button type="button" class="invoice-number-link" data-open-manual-pdf="${esc(x.id)}">${esc(x.invoiceNumber)}</button></strong><div class="invoice-history-meta">${esc(x.customerName||'Blank Bill')} · ${esc(x.orderRef||'Manual Bill')}<br>Date: ${esc(dateDMY(x.invoiceDate))} · Amount: ${moneyINR(x.total)} · Status: ${isManualInvoiceCancelled(x)?'CANCELLED':(isManualInvoiceDraft(x)?'DRAFT':esc(String(x.status||'ACTIVE').toUpperCase()))}<br>Created: ${esc(dateDMY(x.createdAt,true))} · Last Edited: ${esc(x.updatedAt?dateDMY(x.updatedAt,true):'Not edited')} · Edits: ${(x.editHistory||[]).length}</div></div><div class="invoice-action-row" style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="secondary" data-print-manual="${esc(x.id)}">Print</button><button type="button" class="secondary" data-pdf-manual="${esc(x.id)}">Save PDF</button><button type="button" data-edit-manual="${esc(x.id)}" ${isManualInvoiceCancelled(x)?'disabled':''}>Edit Bill</button>${isManualInvoiceCancelled(x)?`<button type="button" data-reactivate-manual="${esc(x.id)}">Reactivate</button>`:`<button type="button" style="background:#b42318;color:#fff" data-cancel-manual="${esc(x.id)}">Cancel</button>`}</div></article>`).join('')||'<p>No bills in this month.</p>';
   $('backInvoiceMonths').onclick=()=>{selectedInvoiceMonth=null;renderInvoiceHistory();};
  }else{
   host.innerHTML=Object.keys(groups).sort((a,b)=>b.localeCompare(a)).map(k=>`<button type="button" class="invoice-month-card" data-open-month="${esc(k)}"><strong>${esc(k==='undated'?'Date Not Set':manualMonthLabel(k))}</strong><small>${groups[k].length} Bills · Total ${moneyINR(groups[k].reduce((a,x)=>a+manualMoney(x.total),0))}</small></button>`).join('');
@@ -1321,7 +1325,7 @@ function renderBillingSummary(){
   <td>${esc(x.invoiceDate?dateDMY(x.invoiceDate):'Date not set')}</td>
   <td>${esc(x.customerName||'Blank Bill')}</td>
   <td>${moneyINR(x.total)}</td>
-  <td>${isManualInvoiceCancelled(x)?'<strong style="color:#b42318">CANCELLED</strong>':'<strong style="color:#16804a">ACTIVE</strong>'}</td>
+  <td>${isManualInvoiceCancelled(x)?'<strong style="color:#b42318">CANCELLED</strong>':(isManualInvoiceDraft(x)?'<strong style="color:#a16207">DRAFT</strong>':'<strong style="color:#16804a">ACTIVE</strong>')}</td>
   <td>${(x.editHistory||[]).length?'<span class="edited-pill">Edited ('+(x.editHistory||[]).length+')</span>':'—'}</td>
   <td><div style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" class="secondary" data-summary-edit="${esc(x.id)}" ${isManualInvoiceCancelled(x)?'disabled':''}>Edit</button><button type="button" class="secondary" data-summary-print="${esc(x.id)}">Print</button><button type="button" class="secondary" data-summary-pdf-save="${esc(x.id)}">Save PDF</button>${isManualInvoiceCancelled(x)?`<button type="button" data-summary-reactivate="${esc(x.id)}">Reactivate</button>`:`<button type="button" style="background:#b42318;color:#fff" data-summary-cancel="${esc(x.id)}">Cancel</button>`}</div></td>
  </tr>`).join('');
@@ -1473,7 +1477,7 @@ function openInvoiceOption(kind){
  if(kind==='draft'){list=active.filter(x=>String(x.status||'').toLowerCase()==='draft'||x.isDraft===true);title='Draft / Unfinalized Invoices';}
  if(kind==='source')title='Source-wise Invoices';
  if(kind==='register')title='Invoice Register / Search';
- const rows=arr=>arr.map(x=>`<tr><td><button type="button" class="invoice-number-link" data-invoice-option-pdf="${esc(x.id)}">${esc(x.invoiceNumber||'No Invoice No.')}</button></td><td>${esc(x.invoiceDate?dateDMY(x.invoiceDate):'Date not set')}</td><td>${esc(x.customerName||'Blank Bill')}</td><td>${esc(x.orderSource||x.source||'Manual Order')}</td><td>${moneyINR(x.total)}</td><td>${isManualInvoiceCancelled(x)?'<strong style="color:#b42318">CANCELLED</strong>':'<strong style="color:#16804a">ACTIVE</strong>'}</td><td>${(x.editHistory||[]).length}</td><td><button type="button" class="secondary" data-invoice-option-edit="${esc(x.id)}">Edit</button></td></tr>`).join('')||'<tr><td colspan="8">इस श्रेणी में कोई बिल उपलब्ध नहीं है।</td></tr>';
+ const rows=arr=>arr.map(x=>`<tr><td><button type="button" class="invoice-number-link" data-invoice-option-pdf="${esc(x.id)}">${esc(x.invoiceNumber||'No Invoice No.')}</button></td><td>${esc(x.invoiceDate?dateDMY(x.invoiceDate):'Date not set')}</td><td>${esc(x.customerName||'Blank Bill')}</td><td>${esc(x.orderSource||x.source||'Manual Order')}</td><td>${moneyINR(x.total)}</td><td>${isManualInvoiceCancelled(x)?'<strong style="color:#b42318">CANCELLED</strong>':(isManualInvoiceDraft(x)?'<strong style="color:#a16207">DRAFT</strong>':'<strong style="color:#16804a">ACTIVE</strong>')}</td><td>${(x.editHistory||[]).length}</td><td><button type="button" class="secondary" data-invoice-option-edit="${esc(x.id)}">Edit</button></td></tr>`).join('')||'<tr><td colspan="8">इस श्रेणी में कोई बिल उपलब्ध नहीं है।</td></tr>';
  const table=arr=>`<div class="table-wrap"><table class="billing-detail-table"><thead><tr><th>Invoice No.</th><th>Date</th><th>Customer</th><th>Source</th><th>Amount</th><th>Invoice Status</th><th>Edits</th><th>Action</th></tr></thead><tbody>${rows(arr)}</tbody></table></div>`;
  let body='';
  if(kind==='monthly'){
