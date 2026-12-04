@@ -531,7 +531,7 @@ async function openOrderInvoice(o,invoiceType='GST Tax Invoice'){
  w.document.write(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(invoiceType)} ${esc(invoiceNo)}</title><style>
 *{box-sizing:border-box}body{font:13px Arial,sans-serif;color:#17251e;margin:0;background:#f3f5f3}.sheet{max-width:980px;margin:22px auto;background:#fff;padding:30px;border:1px solid #dce5df}.top{height:7px;background:#e87512;margin:-30px -30px 24px}.head{display:flex;justify-content:space-between;gap:18px;border-bottom:2px solid #e87512;padding-bottom:15px}.brand{font-size:27px;font-weight:800;color:#123b2b}.sub{color:#65766c;font-size:11px;margin-top:5px}.tax{font-size:26px;font-weight:800;color:#123b2b;text-align:right}.section{border:1px solid #dce5df;border-radius:8px;padding:13px;margin-top:14px}.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}.label{font-size:11px;font-weight:800;color:#c95b0b;letter-spacing:.5px;margin-bottom:8px}.meta{line-height:1.8}.meta b{display:inline-block;min-width:112px}.tbl{width:100%;border-collapse:collapse;margin-top:16px;font-size:11px}.tbl th{background:#123b2b;color:#fff;padding:9px 6px;text-align:left}.tbl td{border:1px solid #dce5df;padding:9px 6px}.tbl td:nth-child(n+3),.tbl th:nth-child(n+3){text-align:right}.summary{display:grid;grid-template-columns:1fr 300px;gap:14px;margin-top:14px}.total{border:1px solid #e87512;border-radius:8px;padding:14px}.total p{display:flex;justify-content:space-between;margin:7px 0}.grand{font-size:19px;font-weight:800;color:#123b2b;border-top:1px solid #ddd;padding-top:10px}.bankqr{display:grid;grid-template-columns:1fr 170px;gap:14px;margin-top:14px}.bank{line-height:1.8}.qrbox{text-align:center;border:1px solid #dce5df;border-radius:8px;padding:10px}.qrbox img{width:130px;height:130px;object-fit:contain}.qrbox b{display:block;color:#123b2b;margin:5px}.terms{font-size:10px;line-height:1.6;color:#65766c;margin-top:14px}.foot{border-top:2px solid #e87512;margin-top:20px;padding-top:12px;font-weight:bold;color:#123b2b}.actions{max-width:980px;margin:12px auto;text-align:right}.actions button{background:#123b2b;color:white;border:0;padding:11px 20px;border-radius:6px;cursor:pointer}@media(max-width:650px){.sheet{margin:0;padding:16px}.top{margin:-16px -16px 18px}.two,.summary,.bankqr{grid-template-columns:1fr}.head{flex-direction:column}.tax{text-align:left}.tbl{font-size:9px}.tbl th,.tbl td{padding:5px 3px}}@media print{body{background:#fff}.sheet{margin:0;max-width:none;border:0;padding:18px}.top{margin:-18px -18px 18px}.actions{display:none}@page{size:A4;margin:10mm}}
 </style></head><body><div class="actions"><button onclick="window.print()">Print / Save PDF</button></div><main class="sheet"><div class="top"></div><div class="head"><div><div class="brand">BRAHMRAJ TRADERS</div><div class="sub">COMPUTERS • PRINTERS • OFFICE SUPPLIES</div></div><div><div class="tax">${esc(invoiceType.toUpperCase())}</div><div class="sub">Order through BRAHMRAJ Official Website</div></div></div>
-<div class="two"><section class="section"><div class="label">SELLER DETAILS</div><div class="meta">Registered Address: 0, Rajlamai, Kisroli, Kaimganj, Farrukhabad, Uttar Pradesh<br>Operational Address: 587/A63, Near Narayani Palace, Gandhi Nagar, Shani Mandir Chauraha, Telibagh, Lucknow<br>Contact: 7800051151<br>Email: brahmrajtraders@gmail.com<br>GSTIN: 09JCMPK6538N1ZK</div></section><section class="section"><div class="label">INVOICE INFORMATION</div><div class="meta"><b>Order Date:</b> ${esc(orderDate.toLocaleDateString('en-GB'))}<br><b>Invoice Date:</b> ${esc(invoiceDate)}<br><b>Invoice No.:</b> ${esc(invoiceNo)}<br><b>Order ID:</b> ${esc(o.id)}</div></section></div>
+<div class="two"><section class="section"><div class="label">SELLER DETAILS</div><div class="meta">Registered Address: 0, Rajlamai, Kisroli, Kaimganj, Farrukhabad, Uttar Pradesh<br>Operational Address: 587/A63, Near Narayani Palace, Gandhi Nagar, Shani Mandir Chauraha, Telibagh, Lucknow<br>Contact: 7800051151<br>Email: brahmrajtraders@gmail.com<br>GSTIN: 09JCMPK6538N1ZK</div></section><section class="section"><div class="label">INVOICE INFORMATION</div><div class="meta"><b>Order Date:</b> ${esc(orderDate.toLocaleDateString('en-GB'))}<br><b>Invoice Date:</b> ${esc(dateDMY(invoiceDate))}<br><b>Invoice No.:</b> ${esc(invoiceNo)}<br><b>Order ID:</b> ${esc(o.id)}</div></section></div>
 <section class="section"><div class="label">BILL TO / CUSTOMER DETAILS</div><div class="meta"><b>Customer:</b> ${esc(o.customerName||'')}<br><b>Mobile:</b> ${esc(o.customerMobile||'')}<br><b>Email:</b> ${esc(o.customerEmail||'')}<br><b>Address:</b> ${esc([o.deliveryAddress,o.city,o.state,o.pincode,o.landmark].filter(Boolean).join(', '))}</div></section>
 <table class="tbl"><thead><tr><th>SN</th><th>Product Details</th><th>Qty</th><th>List Price (MRP)</th><th>Unit Price</th><th>GST 18% (Included)</th><th>Amount</th></tr></thead><tbody>${rows||'<tr><td colspan="7">Item details not available in this order record.</td></tr>'}</tbody></table>
 <div class="summary"><section class="section"><div class="label">AMOUNT IN WORDS</div><b>${esc(amountWords(grand))}</b><p class="terms">Unit Price is inclusive of GST at 18%. GST is calculated from the inclusive amount and is not added again.</p></section><section class="total"><div class="label">ORDER SUMMARY</div><p><span>Taxable Value</span><b>${fmt(grand-gstTotal)}</b></p><p><span>GST Included (18%)</span><b>${fmt(gstTotal)}</b></p>${intra?`<p><span>CGST 9% (included)</span><b>${fmt(gstTotal/2)}</b></p><p><span>SGST 9% (included)</span><b>${fmt(gstTotal/2)}</b></p>`:`<p><span>IGST 18% (included)</span><b>${fmt(gstTotal)}</b></p>`}<p class="grand"><span>Total Amount</span><b>${fmt(grand)}</b></p></section></div>
@@ -550,6 +550,7 @@ function setBillingTab(tab){
  if(tab==='summary')renderBillingSummary();
 }
 function moneyINR(v){const n=Number(String(v??0).replace(/[^0-9.-]/g,''));return '₹'+(Number.isFinite(n)?n:0).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});}
+function dateDMY(value,withTime=false){if(!value)return '—';let d;if(value?.toDate)d=value.toDate();else if(value instanceof Date)d=value;else if(typeof value==='object'&&value.seconds)d=new Date(value.seconds*1000);else{const s=String(value).trim();const m=s.match(/^(\d{4})-(\d{2})-(\d{2})/);d=m?new Date(Number(m[1]),Number(m[2])-1,Number(m[3])):new Date(s);}if(!d||Number.isNaN(d.getTime()))return String(value);const out=String(d.getDate()).padStart(2,'0')+'/'+String(d.getMonth()+1).padStart(2,'0')+'/'+d.getFullYear();return withTime?out+' '+d.toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'}):out;}
 function orderAmount(o){return Number(String(o.total??o.orderTotal??o.grandTotal??0).replace(/[^0-9.-]/g,''))||0;}
 
 let editingManualBillId=null;
@@ -866,6 +867,7 @@ function printManualInvoice(doc){
  const roundOff=Number.isFinite(Number(doc.roundOff))?manualMoney(doc.roundOff):manualMoney(total-rawTotal);
  const fmt=v=>'₹'+manualMoney(v).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
  const isGST=doc.billType==='GST Tax Invoice';
+ const isCancelled=isManualInvoiceCancelled(doc);
  const w=window.open('','_blank');
  if(!w){alert('Invoice खोलने के लिए pop-up allow करें।');return;}
  const lineMath=x=>{
@@ -927,6 +929,9 @@ function printManualInvoice(doc){
  .brand{display:block;font-size:30px;font-weight:900;letter-spacing:.45px;color:#173b68;line-height:1.05;white-space:nowrap;text-align:left}
  .tag{display:block;width:100%;max-width:100%;font-size:14px;font-weight:700;letter-spacing:0;color:#334155;margin-top:3px;text-align:right;white-space:nowrap}
  .invoice-title{margin-left:auto;text-align:right;color:#173b68;font-size:20px;font-weight:900;white-space:nowrap}
+ .cancelled-stamp{display:none}
+ .cancelled-watermark{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%) rotate(-32deg);z-index:9999;pointer-events:none;white-space:nowrap;color:rgba(180,35,24,.17);font-size:clamp(42px,8vw,92px);font-weight:900;letter-spacing:7px;border:8px solid rgba(180,35,24,.15);padding:10px 28px;border-radius:12px;text-align:center;line-height:1.05}
+ @media print{.cancelled-watermark{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%) rotate(-32deg);color:rgba(180,35,24,.16);border-color:rgba(180,35,24,.15);-webkit-print-color-adjust:exact;print-color-adjust:exact}}
  .invoice-sub{font-size:9px;font-weight:400;color:#000000;margin-top:5px}
  .sourcebar{display:flex;align-items:center;gap:5px;flex-wrap:nowrap;border:1px solid #cbd5e1;border-radius:7px;padding:6px 8px;margin:7px 0 9px}
  .source-label{font-weight:800;color:#173b68;margin-right:4px;white-space:nowrap}
@@ -1210,6 +1215,7 @@ table.items td.amount {
   <div><div class="brand">BRAHMRAJ TRADERS</div><div class="tag">Manufacturer &amp; General Order Supplier</div></div>
   <div class="invoice-title">${isGST?'TAX INVOICE':'INVOICE'}<div class="invoice-sub">BRAHMRAJ TRADERS · Official Billing</div></div>
  </header>
+ ${isCancelled?'<div class="cancelled-watermark" aria-hidden="true">CANCELLED</div>':''}
  <section class="sourcebar"><span class="source-label">ORDER SOURCE:</span>${sourceHtml}</section>
  <section class="two">
   <div class="panel"><h3 class="panel-title">SELLER DETAILS</h3><div class="seller-grid">
@@ -1220,9 +1226,9 @@ table.items td.amount {
   </div></div>
   <div class="panel"><h3 class="panel-title">INVOICE INFORMATION</h3><div class="invoice-grid">
    <div><strong>Order No.</strong><span>:</span><span>${esc(orderId)}</span></div>
-   <div><strong>Order Date</strong><span>:</span><span>${esc(orderDate)}</span></div>
+   <div><strong>Order Date</strong><span>:</span><span>${esc(dateDMY(orderDate))}</span></div>
    <div><strong>Invoice No.</strong><span>:</span><span>${esc(doc.invoiceNumber||'—')}</span></div>
-   <div><strong>Invoice Date</strong><span>:</span><span>${esc(invoiceDate)}</span></div>
+   <div><strong>Invoice Date</strong><span>:</span><span>${esc(dateDMY(invoiceDate))}</span></div>
   </div></div>
  </section>
  <section class="panel customer"><h3 class="panel-title">BILL TO / CUSTOMER DETAILS</h3><div class="customer-info">
@@ -1265,6 +1271,7 @@ table.items td.amount {
  </main><script>window.onload=()=>window.print();<\/script></body></html>`);
  w.document.close();
 }
+function isManualInvoiceCancelled(doc){return ['cancelled','canceled','void','voided'].includes(String(doc?.status||doc?.invoiceStatus||'active').trim().toLowerCase());}
 async function setManualInvoiceStatus(id,nextStatus){
  const doc=manualInvoicesCache.find(x=>x.id===id);if(!doc)return;
  const isCancel=nextStatus==='cancelled';
@@ -1285,7 +1292,7 @@ function renderInvoiceHistory(){
  if(!Object.keys(groups).length){host.innerHTML='<p class="section-hint">अभी कोई saved invoice नहीं है। Create Bill से Bill बनाएँ।</p>';return;}
  if(selectedInvoiceMonth&&selectedInvoiceMonth!=='undated'){
   const arr=groups[selectedInvoiceMonth]||[];
-  host.innerHTML=`<p><button type="button" class="secondary" id="backInvoiceMonths">← All Months</button></p><h3>${esc(manualMonthLabel(selectedInvoiceMonth))}</h3>`+arr.map(x=>`<article class="invoice-history-item"><div><strong><button type="button" class="invoice-number-link" data-open-manual-pdf="${esc(x.id)}">${esc(x.invoiceNumber)}</button></strong><div class="invoice-history-meta">${esc(x.customerName||'Blank Bill')} · ${esc(x.orderRef||'Manual Bill')}<br>Date: ${esc(x.invoiceDate)} · Amount: ${moneyINR(x.total)} · Status: ${esc((x.status||'Active').toUpperCase())}<br>Created: ${esc(x.createdAt?.toDate?x.createdAt.toDate().toLocaleString('en-IN'):'—')} · Last Edited: ${esc(x.updatedAt?.toDate?x.updatedAt.toDate().toLocaleString('en-IN'):'Not edited')} · Edits: ${(x.editHistory||[]).length}</div></div><div class="invoice-action-row" style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="secondary" data-print-manual="${esc(x.id)}">Print</button><button type="button" class="secondary" data-pdf-manual="${esc(x.id)}">Save PDF</button><button type="button" data-edit-manual="${esc(x.id)}" ${String(x.status||'active').toLowerCase()==='cancelled'?'disabled':''}>Edit Bill</button>${String(x.status||'active').toLowerCase()==='cancelled'?`<button type="button" data-reactivate-manual="${esc(x.id)}">Reactivate</button>`:`<button type="button" style="background:#b42318;color:#fff" data-cancel-manual="${esc(x.id)}">Cancel</button>`}</div></article>`).join('')||'<p>No bills in this month.</p>';
+  host.innerHTML=`<p><button type="button" class="secondary" id="backInvoiceMonths">← All Months</button></p><h3>${esc(manualMonthLabel(selectedInvoiceMonth))}</h3>`+arr.map(x=>`<article class="invoice-history-item"><div><strong><button type="button" class="invoice-number-link" data-open-manual-pdf="${esc(x.id)}">${esc(x.invoiceNumber)}</button></strong><div class="invoice-history-meta">${esc(x.customerName||'Blank Bill')} · ${esc(x.orderRef||'Manual Bill')}<br>Date: ${esc(dateDMY(x.invoiceDate))} · Amount: ${moneyINR(x.total)} · Status: ${isManualInvoiceCancelled(x)?'CANCELLED':esc(String(x.status||'ACTIVE').toUpperCase())}<br>Created: ${esc(dateDMY(x.createdAt,true))} · Last Edited: ${esc(x.updatedAt?dateDMY(x.updatedAt,true):'Not edited')} · Edits: ${(x.editHistory||[]).length}</div></div><div class="invoice-action-row" style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="secondary" data-print-manual="${esc(x.id)}">Print</button><button type="button" class="secondary" data-pdf-manual="${esc(x.id)}">Save PDF</button><button type="button" data-edit-manual="${esc(x.id)}" ${isManualInvoiceCancelled(x)?'disabled':''}>Edit Bill</button>${isManualInvoiceCancelled(x)?`<button type="button" data-reactivate-manual="${esc(x.id)}">Reactivate</button>`:`<button type="button" style="background:#b42318;color:#fff" data-cancel-manual="${esc(x.id)}">Cancel</button>`}</div></article>`).join('')||'<p>No bills in this month.</p>';
   $('backInvoiceMonths').onclick=()=>{selectedInvoiceMonth=null;renderInvoiceHistory();};
  }else{
   host.innerHTML=Object.keys(groups).sort((a,b)=>b.localeCompare(a)).map(k=>`<button type="button" class="invoice-month-card" data-open-month="${esc(k)}"><strong>${esc(k==='undated'?'Date Not Set':manualMonthLabel(k))}</strong><small>${groups[k].length} Bills · Total ${moneyINR(groups[k].reduce((a,x)=>a+manualMoney(x.total),0))}</small></button>`).join('');
@@ -1311,13 +1318,14 @@ function renderBillingSummary(){
 
  const invoiceRows=(list)=>list.map(x=>`<tr>
   <td><button type="button" class="invoice-number-link" data-summary-pdf="${esc(x.id)}">${esc(x.invoiceNumber||'No Invoice No.')}</button></td>
-  <td>${esc(x.invoiceDate||'Date not set')}</td>
+  <td>${esc(x.invoiceDate?dateDMY(x.invoiceDate):'Date not set')}</td>
   <td>${esc(x.customerName||'Blank Bill')}</td>
   <td>${moneyINR(x.total)}</td>
+  <td>${isManualInvoiceCancelled(x)?'<strong style="color:#b42318">CANCELLED</strong>':'<strong style="color:#16804a">ACTIVE</strong>'}</td>
   <td>${(x.editHistory||[]).length?'<span class="edited-pill">Edited ('+(x.editHistory||[]).length+')</span>':'—'}</td>
-  <td><div style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" class="secondary" data-summary-edit="${esc(x.id)}" ${String(x.status||'active').toLowerCase()==='cancelled'?'disabled':''}>Edit</button><button type="button" class="secondary" data-summary-print="${esc(x.id)}">Print</button><button type="button" class="secondary" data-summary-pdf-save="${esc(x.id)}">Save PDF</button>${String(x.status||'active').toLowerCase()==='cancelled'?`<button type="button" data-summary-reactivate="${esc(x.id)}">Reactivate</button>`:`<button type="button" style="background:#b42318;color:#fff" data-summary-cancel="${esc(x.id)}">Cancel</button>`}</div></td>
+  <td><div style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" class="secondary" data-summary-edit="${esc(x.id)}" ${isManualInvoiceCancelled(x)?'disabled':''}>Edit</button><button type="button" class="secondary" data-summary-print="${esc(x.id)}">Print</button><button type="button" class="secondary" data-summary-pdf-save="${esc(x.id)}">Save PDF</button>${isManualInvoiceCancelled(x)?`<button type="button" data-summary-reactivate="${esc(x.id)}">Reactivate</button>`:`<button type="button" style="background:#b42318;color:#fff" data-summary-cancel="${esc(x.id)}">Cancel</button>`}</div></td>
  </tr>`).join('');
- const table=(list)=>`<div class="table-wrap"><table class="billing-detail-table"><thead><tr><th>Invoice No.</th><th>Invoice Date</th><th>Customer</th><th>Bill Amount</th><th>Edit Status</th><th>Action</th></tr></thead><tbody>${invoiceRows(list)||'<tr><td colspan="6">कोई Bill उपलब्ध नहीं है।</td></tr>'}</tbody></table></div>`;
+ const table=(list)=>`<div class="table-wrap"><table class="billing-detail-table"><thead><tr><th>Invoice No.</th><th>Invoice Date</th><th>Customer</th><th>Bill Amount</th><th>Invoice Status</th><th>Edit Status</th><th>Action</th></tr></thead><tbody>${invoiceRows(list)||'<tr><td colspan="7">कोई Bill उपलब्ध नहीं है।</td></tr>'}</tbody></table></div>`;
 
  // Invoice-number-wise register: all bills, latest invoice number first.
  const invoiceRegister=`<section class="billing-detail-section"><h4>1. All Bills — Invoice Number Wise</h4><p>हर Invoice Number पर क्लिक करके Bill/PDF खोलें।</p>${table(all)}</section>`;
@@ -1357,7 +1365,7 @@ function renderBillingQueue(){
  host.innerHTML=list.map(o=>`<article class="order">
  <b>Order ID: ${esc(o.id)}</b>
  <p>${esc(o.customerName||'')} · ${esc(o.customerMobile||'')} · ${esc(o.customerEmail||'')}</p>
- <p>Order Date: ${dateOf(o)?.toLocaleDateString('en-IN')||'—'} · Total: ₹${esc(o.total??o.orderTotal??o.grandTotal??0)}</p>
+ <p>Order Date: ${dateDMY(dateOf(o))} · Total: ₹${esc(o.total??o.orderTotal??o.grandTotal??0)}</p>
  <p>Invoice Status: ${o.invoiceNumber?'<b style="color:#087a4b">Already Generated — '+esc(o.invoiceNumber)+'</b>':'<b style="color:#a45b08">Not Generated</b>'}</p>
  <div style="display:flex;gap:8px;flex-wrap:wrap">
  <button type="button" data-bill-type="Regular Bill" data-bill-order="${esc(o.id)}">${o.invoiceNumber?'Reprint':'Generate'} Regular Bill</button>
@@ -1456,7 +1464,7 @@ function openInvoiceOption(kind){
  const host=$('invoiceOptionDetails'),grid=$('invoiceOptionGrid');if(!host||!grid)return;
  const docs=[...manualInvoicesCache].sort((a,b)=>String(b.invoiceNumber||'').localeCompare(String(a.invoiceNumber||''),undefined,{numeric:true}));
  const active=docs.filter(x=>!['cancelled','void','voided'].includes(String(x.status||x.invoiceStatus||'').toLowerCase()));
- const cancelled=docs.filter(x=>['cancelled','void','voided'].includes(String(x.status||x.invoiceStatus||'').toLowerCase()));
+ const cancelled=docs.filter(x=>isManualInvoiceCancelled(x));
  let list=active,title='Total Invoices';
  if(kind==='monthly')title='Monthly Invoices';
  if(kind==='customer')title='Customer-wise Invoices';
@@ -1465,8 +1473,8 @@ function openInvoiceOption(kind){
  if(kind==='draft'){list=active.filter(x=>String(x.status||'').toLowerCase()==='draft'||x.isDraft===true);title='Draft / Unfinalized Invoices';}
  if(kind==='source')title='Source-wise Invoices';
  if(kind==='register')title='Invoice Register / Search';
- const rows=arr=>arr.map(x=>`<tr><td><button type="button" class="invoice-number-link" data-invoice-option-pdf="${esc(x.id)}">${esc(x.invoiceNumber||'No Invoice No.')}</button></td><td>${esc(x.invoiceDate||'Date not set')}</td><td>${esc(x.customerName||'Blank Bill')}</td><td>${esc(x.orderSource||x.source||'Manual Order')}</td><td>${moneyINR(x.total)}</td><td>${(x.editHistory||[]).length}</td><td><button type="button" class="secondary" data-invoice-option-edit="${esc(x.id)}">Edit</button></td></tr>`).join('')||'<tr><td colspan="7">इस श्रेणी में कोई बिल उपलब्ध नहीं है।</td></tr>';
- const table=arr=>`<div class="table-wrap"><table class="billing-detail-table"><thead><tr><th>Invoice No.</th><th>Date</th><th>Customer</th><th>Source</th><th>Amount</th><th>Edits</th><th>Action</th></tr></thead><tbody>${rows(arr)}</tbody></table></div>`;
+ const rows=arr=>arr.map(x=>`<tr><td><button type="button" class="invoice-number-link" data-invoice-option-pdf="${esc(x.id)}">${esc(x.invoiceNumber||'No Invoice No.')}</button></td><td>${esc(x.invoiceDate?dateDMY(x.invoiceDate):'Date not set')}</td><td>${esc(x.customerName||'Blank Bill')}</td><td>${esc(x.orderSource||x.source||'Manual Order')}</td><td>${moneyINR(x.total)}</td><td>${isManualInvoiceCancelled(x)?'<strong style="color:#b42318">CANCELLED</strong>':'<strong style="color:#16804a">ACTIVE</strong>'}</td><td>${(x.editHistory||[]).length}</td><td><button type="button" class="secondary" data-invoice-option-edit="${esc(x.id)}">Edit</button></td></tr>`).join('')||'<tr><td colspan="8">इस श्रेणी में कोई बिल उपलब्ध नहीं है।</td></tr>';
+ const table=arr=>`<div class="table-wrap"><table class="billing-detail-table"><thead><tr><th>Invoice No.</th><th>Date</th><th>Customer</th><th>Source</th><th>Amount</th><th>Invoice Status</th><th>Edits</th><th>Action</th></tr></thead><tbody>${rows(arr)}</tbody></table></div>`;
  let body='';
  if(kind==='monthly'){
   const groups={};active.forEach(x=>{const k=manualDateKey(x.invoiceDate)||'Date not set';(groups[k]??=[]).push(x)});
