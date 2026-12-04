@@ -307,6 +307,34 @@ body{background:#eef2fa;color:#122b5c;font-family:Arial,Helvetica,sans-serif}
 .invoice-option-grid button strong{font-size:15px}.invoice-option-grid button small{font-size:12px;color:#526b8b;line-height:1.35}
 @media(max-width:850px){.invoice-option-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:520px){.invoice-option-grid{grid-template-columns:1fr}}
+
+
+/* FINAL INVOICE AUTOFIT: equal panels, aligned address fields, adaptive item columns */
+.seller-grid{display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:5px!important;min-width:0!important}
+.seller-grid>div{display:grid!important;grid-template-columns:112px 10px minmax(0,1fr)!important;align-items:start!important;min-width:0!important;white-space:normal!important;overflow-wrap:anywhere!important;word-break:normal!important;line-height:1.32!important}
+.seller-grid>div strong{display:block!important;min-width:0!important;white-space:normal!important}
+.seller-grid>div span:last-child{min-width:0!important;overflow-wrap:anywhere!important;word-break:normal!important}
+.two{grid-template-columns:repeat(2,minmax(0,1fr))!important;align-items:stretch!important}
+.two>.panel,.panel,.lower>*,.payment>*,.terms-sign>*{min-width:0!important;max-width:100%;box-sizing:border-box}
+.invoice-grid>div{grid-template-columns:112px 10px minmax(0,1fr)!important;min-width:0!important}
+.invoice-grid>div span:last-child{min-width:0!important;overflow-wrap:anywhere!important;word-break:break-word!important}
+table.items{width:100%!important;table-layout:auto!important}
+table.items th,table.items td{min-width:0!important;box-sizing:border-box!important;overflow-wrap:normal!important;word-break:normal!important}
+table.items th.product{text-align:center!important}
+table.items td.product{text-align:left!important;white-space:normal!important;overflow-wrap:anywhere!important;min-width:22%!important}
+table.items th:not(.product),table.items td:not(.product){white-space:nowrap!important;overflow-wrap:normal!important;word-break:normal!important}
+table.items .sn{width:5%!important;text-align:center!important}
+table.items .qty{width:6%!important;text-align:center!important}
+table.items .mrp{width:12%!important;text-align:right!important}
+table.items .gst-rate{width:8%!important;text-align:center!important}
+table.items .unit{width:15%!important;text-align:right!important}
+table.items .amount{width:16%!important;text-align:right!important}
+table.items .product{width:auto!important}
+@media print{
+ .seller-grid>div{font-size:13.5px!important;line-height:1.25!important}
+ table.items td:not(.product){font-size:12px!important;padding-left:3px!important;padding-right:3px!important}
+ table.items .product{min-width:22%!important}
+}
 </style>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script><style id="billing-summary-detail-styles">
 .billing-summary-details{display:grid;gap:18px;margin-top:20px}
@@ -389,7 +417,7 @@ body{background:#eef2fa;color:#122b5c;font-family:Arial,Helvetica,sans-serif}
 <div id="manualBillEditor" class="manual-bill-editor" hidden>
  <div class="billing-heading"><div><h3 id="manualBillHeading">Create Manual Bill</h3><p>Invoice Date manually भरें। Save करने के बाद Bill Number से PDF खोल सकते हैं।</p></div><button type="button" class="secondary" id="closeManualBill">Close</button></div>
  <div class="fields">
-  <label>Bill Type<select id="manualBillType"><option>Regular Bill</option><option>GST Tax Invoice</option><option>Blank Bill</option></select></label>
+  <label>Bill Type<select id="manualBillType"><option>Regular Bill</option><option>GST Tax Invoice</option><option>Blank Bill</option></select><small class="item-match-note" id="regularBillSerialHint">Regular Bill Serial Number BTYYYY0050 से शुरू होकर Save करते समय अपने-आप बनेगा। इसे manually भरने की जरूरत नहीं है।</small></label>
   <label>Order Source<select id="manualOrderSource"><option>Website</option><option>Flipkart</option><option>Amazon</option><option>Meesho</option><option>GeM Portal</option><option>Manual Order</option></select></label>
   <label>Invoice Date (manual)<input type="date" id="manualBillDate" required></label>
   <label>Customer Name<input id="manualCustomerName" list="billingCustomerChoices" placeholder="Type / select customer name"><datalist id="billingCustomerChoices"></datalist><small class="item-match-note">पहले सेव किए गए Customer का नाम चुनने पर बाकी विवरण अपने-आप भरेंगे।</small></label>
@@ -503,7 +531,7 @@ async function openOrderInvoice(o,invoiceType='GST Tax Invoice'){
  w.document.write(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(invoiceType)} ${esc(invoiceNo)}</title><style>
 *{box-sizing:border-box}body{font:13px Arial,sans-serif;color:#17251e;margin:0;background:#f3f5f3}.sheet{max-width:980px;margin:22px auto;background:#fff;padding:30px;border:1px solid #dce5df}.top{height:7px;background:#e87512;margin:-30px -30px 24px}.head{display:flex;justify-content:space-between;gap:18px;border-bottom:2px solid #e87512;padding-bottom:15px}.brand{font-size:27px;font-weight:800;color:#123b2b}.sub{color:#65766c;font-size:11px;margin-top:5px}.tax{font-size:26px;font-weight:800;color:#123b2b;text-align:right}.section{border:1px solid #dce5df;border-radius:8px;padding:13px;margin-top:14px}.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}.label{font-size:11px;font-weight:800;color:#c95b0b;letter-spacing:.5px;margin-bottom:8px}.meta{line-height:1.8}.meta b{display:inline-block;min-width:112px}.tbl{width:100%;border-collapse:collapse;margin-top:16px;font-size:11px}.tbl th{background:#123b2b;color:#fff;padding:9px 6px;text-align:left}.tbl td{border:1px solid #dce5df;padding:9px 6px}.tbl td:nth-child(n+3),.tbl th:nth-child(n+3){text-align:right}.summary{display:grid;grid-template-columns:1fr 300px;gap:14px;margin-top:14px}.total{border:1px solid #e87512;border-radius:8px;padding:14px}.total p{display:flex;justify-content:space-between;margin:7px 0}.grand{font-size:19px;font-weight:800;color:#123b2b;border-top:1px solid #ddd;padding-top:10px}.bankqr{display:grid;grid-template-columns:1fr 170px;gap:14px;margin-top:14px}.bank{line-height:1.8}.qrbox{text-align:center;border:1px solid #dce5df;border-radius:8px;padding:10px}.qrbox img{width:130px;height:130px;object-fit:contain}.qrbox b{display:block;color:#123b2b;margin:5px}.terms{font-size:10px;line-height:1.6;color:#65766c;margin-top:14px}.foot{border-top:2px solid #e87512;margin-top:20px;padding-top:12px;font-weight:bold;color:#123b2b}.actions{max-width:980px;margin:12px auto;text-align:right}.actions button{background:#123b2b;color:white;border:0;padding:11px 20px;border-radius:6px;cursor:pointer}@media(max-width:650px){.sheet{margin:0;padding:16px}.top{margin:-16px -16px 18px}.two,.summary,.bankqr{grid-template-columns:1fr}.head{flex-direction:column}.tax{text-align:left}.tbl{font-size:9px}.tbl th,.tbl td{padding:5px 3px}}@media print{body{background:#fff}.sheet{margin:0;max-width:none;border:0;padding:18px}.top{margin:-18px -18px 18px}.actions{display:none}@page{size:A4;margin:10mm}}
 </style></head><body><div class="actions"><button onclick="window.print()">Print / Save PDF</button></div><main class="sheet"><div class="top"></div><div class="head"><div><div class="brand">BRAHMRAJ TRADERS</div><div class="sub">COMPUTERS • PRINTERS • OFFICE SUPPLIES</div></div><div><div class="tax">${esc(invoiceType.toUpperCase())}</div><div class="sub">Order through BRAHMRAJ Official Website</div></div></div>
-<div class="two"><section class="section"><div class="label">SELLER DETAILS</div><div class="meta">Registered Address: 0, Rajlamai, Kisroli, Kaimganj, Farrukhabad, Uttar Pradesh<br>Work Address: 587/A63, Near Narayani Palace, Gandhi Nagar, Shani Mandir Chauraha, Telibagh, Lucknow<br>Contact: 7800051151<br>Email: brahmrajtraders@gmail.com<br>GSTIN: 09JCMPK6538N1ZK</div></section><section class="section"><div class="label">INVOICE INFORMATION</div><div class="meta"><b>Order Date:</b> ${esc(orderDate.toLocaleDateString('en-GB'))}<br><b>Invoice Date:</b> ${esc(invoiceDate)}<br><b>Invoice No.:</b> ${esc(invoiceNo)}<br><b>Order ID:</b> ${esc(o.id)}</div></section></div>
+<div class="two"><section class="section"><div class="label">SELLER DETAILS</div><div class="meta">Registered Address: 0, Rajlamai, Kisroli, Kaimganj, Farrukhabad, Uttar Pradesh<br>Operational Address: 587/A63, Near Narayani Palace, Gandhi Nagar, Shani Mandir Chauraha, Telibagh, Lucknow<br>Contact: 7800051151<br>Email: brahmrajtraders@gmail.com<br>GSTIN: 09JCMPK6538N1ZK</div></section><section class="section"><div class="label">INVOICE INFORMATION</div><div class="meta"><b>Order Date:</b> ${esc(orderDate.toLocaleDateString('en-GB'))}<br><b>Invoice Date:</b> ${esc(invoiceDate)}<br><b>Invoice No.:</b> ${esc(invoiceNo)}<br><b>Order ID:</b> ${esc(o.id)}</div></section></div>
 <section class="section"><div class="label">BILL TO / CUSTOMER DETAILS</div><div class="meta"><b>Customer:</b> ${esc(o.customerName||'')}<br><b>Mobile:</b> ${esc(o.customerMobile||'')}<br><b>Email:</b> ${esc(o.customerEmail||'')}<br><b>Address:</b> ${esc([o.deliveryAddress,o.city,o.state,o.pincode,o.landmark].filter(Boolean).join(', '))}</div></section>
 <table class="tbl"><thead><tr><th>SN</th><th>Product Details</th><th>Qty</th><th>List Price (MRP)</th><th>Unit Price</th><th>GST 18% (Included)</th><th>Amount</th></tr></thead><tbody>${rows||'<tr><td colspan="7">Item details not available in this order record.</td></tr>'}</tbody></table>
 <div class="summary"><section class="section"><div class="label">AMOUNT IN WORDS</div><b>${esc(amountWords(grand))}</b><p class="terms">Unit Price is inclusive of GST at 18%. GST is calculated from the inclusive amount and is not added again.</p></section><section class="total"><div class="label">ORDER SUMMARY</div><p><span>Taxable Value</span><b>${fmt(grand-gstTotal)}</b></p><p><span>GST Included (18%)</span><b>${fmt(gstTotal)}</b></p>${intra?`<p><span>CGST 9% (included)</span><b>${fmt(gstTotal/2)}</b></p><p><span>SGST 9% (included)</span><b>${fmt(gstTotal/2)}</b></p>`:`<p><span>IGST 18% (included)</span><b>${fmt(gstTotal)}</b></p>`}<p class="grand"><span>Total Amount</span><b>${fmt(grand)}</b></p></section></div>
@@ -753,11 +781,28 @@ function openManualBillEditorFromOrder(o,type){
 function closeManualBillEditor(){editingManualBillId=null;$('manualBillEditor').hidden=true;}
 async function nextManualInvoiceNumber(year){
  const prefix='BT/'+Number(year)+'/';
- const nums=manualInvoicesCache.map(x=>{
+ const nums=manualInvoicesCache.filter(x=>(x.billType||'')!=='Regular Bill').map(x=>{
   const m=String(x.invoiceNumber||'').match(new RegExp('^BT/'+Number(year)+'/([0-9]+)$'));
   return m?Number(m[1]):0;
  });
  return prefix+String(Math.max(0,...nums)+1).padStart(3,'0');
+}
+async function nextRegularBillNumber(year){
+ const y=Number(year)||2026;
+ const counterRef=db.collection('invoiceCounters').doc('REGULAR-BT-'+y);
+ let next=50;
+ await db.runTransaction(async tx=>{
+  const snap=await tx.get(counterRef);
+  const cachedMax=manualInvoicesCache.reduce((max,x)=>{
+   if((x.billType||'')!=='Regular Bill')return max;
+   const m=String(x.invoiceNumber||'').match(new RegExp('^BT'+y+'([0-9]{4})$'));
+   return m?Math.max(max,Number(m[1])):max;
+  },49);
+  const serial=Math.max(50,Number(snap.exists?snap.data().nextNumber:50)||50,cachedMax+1);
+  next=serial;
+  tx.set(counterRef,{nextNumber:serial+1,updatedAt:firebase.firestore.FieldValue.serverTimestamp()},{merge:true});
+ });
+ return 'BT'+y+String(next).padStart(4,'0');
 }
 async function saveManualBill(){
  const data=manualBillPayload();
@@ -776,7 +821,7 @@ async function saveManualBill(){
    say('manualBillStatus','Bill updated successfully.');
   }else{
    const year=Number(data.invoiceDate.slice(0,4));
-   const invoiceNumber=await nextManualInvoiceNumber(year);
+   const invoiceNumber=data.billType==='Regular Bill'?await nextRegularBillNumber(year):await nextManualInvoiceNumber(year);
    await db.collection('manualInvoices').add({...data,invoiceNumber,createdAt:now,createdBy:auth.currentUser?.email||'Admin',updatedAt:now,updatedBy:auth.currentUser?.email||'Admin',editHistory:[]});
    say('manualBillStatus','Bill saved successfully: '+invoiceNumber);
   }
@@ -1040,6 +1085,33 @@ function printManualInvoice(doc){
   table.items tbody td{border-bottom:1.5px solid #000!important}
  }
 
+/* INVOICE TABLE: adaptive product column, centered heading, no overflow */
+ table.items{width:100%!important;table-layout:auto!important;border-collapse:collapse!important}
+ table.items th,table.items td{box-sizing:border-box;min-width:0;max-width:100%;white-space:normal!important;overflow-wrap:anywhere!important;word-break:break-word!important;vertical-align:middle}
+ table.items th.product{text-align:center!important}
+ table.items td.product{text-align:left!important;font-weight:700;min-width:28%!important}
+ table.items .sn{width:6%;text-align:center}
+ table.items .product{width:auto;}
+ table.items .qty{width:7%;text-align:center}
+ table.items .mrp{width:13%;text-align:right}
+ table.items .gst-rate{width:9%;text-align:center}
+ table.items .unit{width:14%;text-align:right}
+ table.items .amount{width:14%;text-align:right}
+ table.items td:not(.product){font-variant-numeric:tabular-nums;line-height:1.2}
+ table.items th{line-height:1.15}
+ /* Equal-width seller and invoice-information panels; keep long order IDs inside */
+ .two{grid-template-columns:1fr 1fr!important;align-items:stretch!important}
+ .two>.panel{width:100%;min-width:0;box-sizing:border-box}
+ .invoice-grid{display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:5px!important}
+ .invoice-grid>div{display:grid;grid-template-columns:112px 10px minmax(0,1fr);align-items:start;min-width:0}
+ .invoice-grid>div strong{min-width:0!important;white-space:nowrap}
+ .invoice-grid>div{overflow-wrap:anywhere;word-break:break-word}
+ /* Bank labels, colons and values share fixed aligned columns */
+ .bank-lines{display:grid;grid-template-columns:minmax(0,1fr);gap:2px;line-height:1.45!important}
+ .bank-lines>div{display:grid;grid-template-columns:130px 10px minmax(0,1fr);align-items:start;min-width:0;gap:0}
+ .bank-lines>div strong{display:block;min-width:0!important;white-space:nowrap}
+ .bank-lines>div span:last-child{min-width:0;overflow-wrap:anywhere;word-break:break-word}
+
 /* PROFESSIONAL FIXED NAVIGATION + INDEPENDENT DASHBOARD SCROLL */
 @media (min-width:761px){
   html,body{height:100%;overflow:hidden!important}
@@ -1057,6 +1129,81 @@ function printManualInvoice(doc){
   #app .portal-layout{position:static!important;height:auto!important;min-height:0!important;overflow:visible!important}
   .sidebar,.portal-content{height:auto!important;overflow:visible!important}
 }
+
+/* FINAL CONSOLIDATED FIXES — adaptive invoice layout */
+@media print {
+  .two { grid-template-columns:minmax(0,1.28fr) minmax(0,1fr)!important; align-items:stretch!important; gap:10px!important; }
+  .two > .panel { min-width:0!important; width:100%!important; }
+  .seller-grid>div { grid-template-columns:108px 8px minmax(0,1fr)!important; }
+  .seller-grid>div span:last-child { white-space:normal!important; overflow-wrap:anywhere!important; word-break:normal!important; }
+  .invoice-grid>div { grid-template-columns:108px 8px minmax(0,1fr)!important; }
+  table.items { width:100%!important; table-layout:auto!important; }
+  table.items th, table.items td { padding:6px 5px!important; box-sizing:border-box!important; }
+  table.items th.product { text-align:center!important; }
+  table.items td.product { text-align:left!important; white-space:normal!important; overflow-wrap:anywhere!important; min-width:0!important; }
+  table.items th:not(.product), table.items td:not(.product) { white-space:nowrap!important; word-break:normal!important; }
+  table.items .sn { width:5%!important; }
+  table.items .qty { width:6%!important; }
+  table.items .mrp { width:12%!important; }
+  table.items .gst-rate { width:8%!important; }
+  table.items .unit { width:17%!important; }
+  table.items .amount { width:20%!important; font-size:clamp(8px,0.82vw,11px)!important; }
+}
+@media screen {
+  .two { grid-template-columns:minmax(0,1.28fr) minmax(0,1fr)!important; align-items:stretch!important; gap:10px!important; }
+  .two>.panel { min-width:0!important; }
+  .seller-grid>div { grid-template-columns:108px 8px minmax(0,1fr)!important; }
+  .seller-grid>div span:last-child { overflow-wrap:anywhere!important; }
+  .invoice-grid>div { grid-template-columns:108px 8px minmax(0,1fr)!important; }
+}
+@media(max-width:700px) { .two { grid-template-columns:minmax(0,1fr)!important; } }
+/* Regular Bill serials are system-generated; never request manual serial entry. */
+#manualBillNumber[readonly], #manualBillSerial[readonly] { background:#f1f5f9!important; cursor:not-allowed; }
+
+/* Uniform invoice item-table typography: every heading and cell uses identical size and weight. */
+table.items, table.items th, table.items td,
+table.items th *, table.items td * {
+  font-size:14px !important;
+  font-weight:600 !important;
+  line-height:1.25 !important;
+  font-family:inherit !important;
+}
+@media print {
+  table.items, table.items th, table.items td,
+  table.items th *, table.items td * {
+    font-size:14px !important;
+    font-weight:600 !important;
+    line-height:1.25 !important;
+  }
+}
+
+/* PRINT SIZE FIX: exact A4 canvas; avoid a 210mm sheet inside an 8mm-margined area (browser auto-shrink). */
+@page { size: A4 portrait; margin: 0 !important; }
+@media print {
+  html, body { width: 210mm !important; min-width: 210mm !important; max-width: 210mm !important; height: auto !important; min-height: 297mm !important; margin: 0 !important; padding: 0 !important; }
+  body { display: block !important; overflow: visible !important; }
+  .sheet { width: 210mm !important; max-width: 210mm !important; min-width: 210mm !important; min-height: 297mm !important; box-sizing: border-box !important; margin: 0 !important; padding: 8mm 8mm 7mm !important; transform: none !important; zoom: 1 !important; overflow: visible !important; }
+  .top, .sourcebar, .two, .customer, table.items, .lower, .payment, .terms-sign { max-width: 100% !important; }
+  table.items { width: 100% !important; table-layout: fixed !important; }
+}
+/* Amount column typography fix: match the rest of the item table on screen and in print. */
+table.items th.amount,
+table.items td.amount {
+  font-size:14px !important;
+  font-weight:600 !important;
+  line-height:1.25 !important;
+  white-space:nowrap !important;
+  font-variant-numeric:tabular-nums;
+}
+@media print {
+  table.items th.amount,
+  table.items td.amount {
+    font-size:14px !important;
+    font-weight:600 !important;
+    line-height:1.25 !important;
+    white-space:nowrap !important;
+  }
+}
 </style></head><body><main class="sheet">
  <header class="top">
   <img class="logo" src="${logo}" alt="BR logo">
@@ -1066,16 +1213,16 @@ function printManualInvoice(doc){
  <section class="sourcebar"><span class="source-label">ORDER SOURCE:</span>${sourceHtml}</section>
  <section class="two">
   <div class="panel"><h3 class="panel-title">SELLER DETAILS</h3><div class="seller-grid">
-   <div><strong>Regd. Address</strong>: 0, Rajlamai, Kisroli, Kaimganj, Farrukhabad, U.P.</div>
-   <div><strong>Work Address</strong>: 587/A63, Near Narayani Palace, Telibagh, Lucknow</div>
-   <div><strong>Contact</strong>: 7800051151</div>
-   <div><strong>Email</strong>: brahmrajtraders@gmail.com</div>
+   <div><strong>Regd. Address</strong><span>:</span><span>Rajlamai, Kisroli, Kaimganj, Farrukhabad, U.P.</span></div>
+   <div><strong>Work Address</strong><span>:</span><span>587/A63, Near Narayani Palace, Gandhi Nagar, Telibagh, Lucknow, U.P. </span></div>
+   <div><strong>Contact</strong><span>:</span><span>7800051151</span></div>
+   <div><strong>Email</strong><span>:</span><span>brahmrajtraders@gmail.com</span></div>
   </div></div>
   <div class="panel"><h3 class="panel-title">INVOICE INFORMATION</h3><div class="invoice-grid">
-   <div><strong>Order No.</strong>: ${esc(orderId)}</div>
-   <div><strong>Order Date</strong>: ${esc(orderDate)}</div>
-   <div><strong>Invoice No.</strong>: ${esc(doc.invoiceNumber||'—')}</div>
-   <div><strong>Invoice Date</strong>: ${esc(invoiceDate)}</div>
+   <div><strong>Order No.</strong><span>:</span><span>${esc(orderId)}</span></div>
+   <div><strong>Order Date</strong><span>:</span><span>${esc(orderDate)}</span></div>
+   <div><strong>Invoice No.</strong><span>:</span><span>${esc(doc.invoiceNumber||'—')}</span></div>
+   <div><strong>Invoice Date</strong><span>:</span><span>${esc(invoiceDate)}</span></div>
   </div></div>
  </section>
  <section class="panel customer"><h3 class="panel-title">BILL TO / CUSTOMER DETAILS</h3><div class="customer-info">
@@ -1102,11 +1249,11 @@ function printManualInvoice(doc){
  </section>
  <section class="payment">
   <div class="panel"><h3 class="panel-title">BANK DETAILS</h3><div class="bank-lines">
-   <div><strong>Bank Name</strong>: Union Bank of India</div>
-   <div><strong>Bank A/C Number</strong>: 028722010000573</div>
-   <div><strong>Bank IFSC Code</strong>: UBIN0902870</div>
-   <div><strong>MICR</strong>: 226026080</div>
-   <div><strong>Branch Name</strong>: 11 BN Road, Lucknow</div>
+   <div><strong>Bank Name</strong><span>:</span><span>Union Bank of India</span></div>
+   <div><strong>Bank A/C Number</strong><span>:</span><span>028722010000573</span></div>
+   <div><strong>Bank IFSC Code</strong><span>:</span><span>UBIN0902870</span></div>
+   <div><strong>MICR</strong><span>:</span><span>226026080</span></div>
+   <div><strong>Branch Name</strong><span>:</span><span>11 BN Road, Lucknow</span></div>
   </div></div>
   <div class="panel qrpanel"><img src="${qr}" alt="UPI QR Code"><div class="qr-divider"><div class="scan">SCAN TO PAY</div><div class="upi">UPI ID:<br>9112581151-2@ybl</div></div></div>
  </section>
