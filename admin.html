@@ -903,13 +903,31 @@ function portalInvoiceRows(){
  return rows;
 }
 function portalDisplayOrders(){return [...(Array.isArray(orders)?orders:[]),...portalInvoiceRows()];}
+function portalSalesSummaryRecords(){
+ // Single source of truth for portal cards: finalized invoices in Sales Summary.
+ // Active and Cancelled invoices count; Draft/Blank bills do not.
+ const invoiceDocs=(Array.isArray(manualInvoicesCache)?manualInvoicesCache:[]).filter(x=>{
+  const st=String(x.status||'ACTIVE').trim().toLowerCase();
+  const bt=String(x.billType||'').trim().toLowerCase();
+  return !!x.invoiceNumber && st!=='draft' && bt!=='blank bill';
+ });
+ const refs=new Set(invoiceDocs.map(x=>String(x.orderRef||x.orderId||'')).filter(Boolean));
+ const nos=new Set(invoiceDocs.map(x=>String(x.invoiceNumber||'')).filter(Boolean));
+ const records=invoiceDocs.map(x=>({source:normalizeOrderSource(x.orderSource||x.source||x.portal,'manual'),amount:manualMoney(x.total),status:isManualInvoiceCancelled(x)?'CANCELLED':'ACTIVE',invoice:x,order:null}));
+ (Array.isArray(orders)?orders:[]).forEach(o=>{
+  const no=String(o.invoiceNumber||o.invoiceNo||'');
+  const hasInvoice=!!(no||o.invoiceGenerated||o.invoiceId);
+  if(!hasInvoice || refs.has(String(o.id||'')) || (no&&nos.has(no)))return;
+  records.push({source:orderSourceKey(o),amount:manualMoney(o.total??o.grandTotal??o.orderTotal??o.invoiceTotal??0),status:['cancelled','canceled','void','voided'].includes(String(o.invoiceStatus||o.status||'').toLowerCase())?'CANCELLED':'ACTIVE',invoice:null,order:o});
+ });
+ return records;
+}
 function renderOrderPortalCards(){
  const host=$('orderPortalCards');if(!host)return;
- const rows=portalDisplayOrders();
- const totalEl=$('totalOrders');if(totalEl)totalEl.textContent=rows.length.toLocaleString('en-IN');
- const money=o=>{const raw=o.total??o.orderTotal??o.grandTotal??0;const n=typeof raw==='number'?raw:parseFloat(String(raw).replace(/[^0-9.]/g,''));return Number.isFinite(n)?n:0;};
+ const records=portalSalesSummaryRecords();
+ const totalEl=$('totalOrders');if(totalEl)totalEl.textContent=records.length.toLocaleString('en-IN');
  const defs=['website','amazon','manual','gem','meesho','flipkart'];
- defs.forEach(key=>{const list=rows.filter(o=>orderSourceKey(o)===key);const amount=list.reduce((sum,o)=>sum+money(o),0);const el=host.querySelector('[data-source-count="'+key+'"]');if(el)el.textContent=orderPortalMetric==='amount'?'₹'+amount.toLocaleString('en-IN',{maximumFractionDigits:0}):list.length.toLocaleString('en-IN')+' Orders';});
+ defs.forEach(key=>{const list=records.filter(r=>r.source===key);const amount=list.reduce((sum,r)=>sum+r.amount,0);const el=host.querySelector('[data-source-count="'+key+'"]');if(el)el.textContent=orderPortalMetric==='amount'?'₹'+amount.toLocaleString('en-IN',{maximumFractionDigits:0}):list.length.toLocaleString('en-IN')+' Orders';});
  host.querySelectorAll('[data-order-source]').forEach(b=>b.classList.toggle('active',b.dataset.orderSource===orderSourceFilter));
 }
 function updateOrderBreadcrumb(){
@@ -2124,6 +2142,7 @@ async function openInvoiceOption(kind){
  }));
  const docs=[...manualDocs,...orderDocs].sort((a,b)=>String(b.invoiceNumber||'').localeCompare(String(a.invoiceNumber||''),undefined,{numeric:true}));
  const active=docs.filter(x=>!['cancelled','canceled','void','voided'].includes(String(x.status||x.invoiceStatus||'active').toLowerCase()));
+ const salesSummaryDocs=docs.filter(x=>!isManualInvoiceDraft(x)&&!!x.invoiceNumber);
  const cancelled=manualDocs.filter(x=>isManualInvoiceCancelled(x));
  let list=active,title='Total Invoices';
  if(kind==='monthly')title='Monthly Invoices';
@@ -2152,15 +2171,14 @@ async function openInvoiceOption(kind){
    {name:'Manual Order',key:'manual',logo:'<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M12 5h17l9 9v29H12z" fill="#0f766e"/><path d="M29 5v10h9M18 24h14M18 31h14M18 38h9" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/></svg>'}
   ];
   const norm=v=>{const z=String(v||'Manual Order').toLowerCase().replace(/[^a-z]/g,'');if(z.includes('flipkart'))return'flipkart';if(z.includes('amazon'))return'amazon';if(z.includes('meesho'))return'meesho';if(z.includes('gem'))return'gem';if(z.includes('website')||z.includes('web'))return'website';return'manual';};
-  const sourceRecords=active.filter(x=>x._invoiceKind!=='order').map(x=>({kind:'manual',data:x,source:norm(x.orderSource||x.source),amount:manualMoney(x.total)}));
-  const manualActive=active.filter(x=>x._invoiceKind!=='order');
-  const linkedRefs=new Set(manualActive.map(x=>String(x.orderRef||x.orderId||'')).filter(Boolean));
-  const linkedNos=new Set(manualActive.map(x=>String(x.invoiceNumber||'')).filter(Boolean));
+  const sourceRecords=salesSummaryDocs.filter(x=>x._invoiceKind!=='order').map(x=>({kind:'manual',data:x,source:norm(x.orderSource||x.source),amount:manualMoney(x.total)}));
+  const manualAll=salesSummaryDocs.filter(x=>x._invoiceKind!=='order');
+  const linkedRefs=new Set(manualAll.map(x=>String(x.orderRef||x.orderId||'')).filter(Boolean));
+  const linkedNos=new Set(manualAll.map(x=>String(x.invoiceNumber||'')).filter(Boolean));
   (Array.isArray(orders)?orders:[]).forEach(o=>{
    const no=String(o.invoiceNumber||o.invoiceNo||'');
    const hasInvoice=!!(no||o.invoiceGenerated||o.invoiceId);
-   const cancelled=['cancelled','canceled','void','voided'].includes(String(o.invoiceStatus||o.status||'').toLowerCase());
-   if(!hasInvoice||cancelled||linkedRefs.has(String(o.id||''))||(no&&linkedNos.has(no)))return;
+   if(!hasInvoice||linkedRefs.has(String(o.id||''))||(no&&linkedNos.has(no)))return;
    sourceRecords.push({kind:'order',data:o,source:norm(o.orderSource||o.source||o.portal||'Website'),amount:manualMoney(o.total??o.grandTotal??o.orderTotal??o.invoiceTotal??0)});
   });
   const sums=Object.fromEntries(sourceDefs.map(d=>[d.key,{count:0,total:0,records:[]}]));
@@ -2185,14 +2203,13 @@ async function openInvoiceOption(kind){
   host.querySelectorAll('[data-portal-source]').forEach(x=>x.classList.toggle('active',x===b));
   const key=b.dataset.portalSource;
   const all=[];
-  active.filter(x=>x._invoiceKind!=='order').forEach(x=>all.push({kind:'manual',data:x,source:norm(x.orderSource||x.source),amount:manualMoney(x.total)}));
-  const refs=new Set(active.map(x=>String(x.orderRef||x.orderId||'')).filter(Boolean));
-  const nos=new Set(active.map(x=>String(x.invoiceNumber||'')).filter(Boolean));
+  salesSummaryDocs.filter(x=>x._invoiceKind!=='order').forEach(x=>all.push({kind:'manual',data:x,source:norm(x.orderSource||x.source),amount:manualMoney(x.total)}));
+  const refs=new Set(salesSummaryDocs.map(x=>String(x.orderRef||x.orderId||'')).filter(Boolean));
+  const nos=new Set(salesSummaryDocs.map(x=>String(x.invoiceNumber||'')).filter(Boolean));
   (Array.isArray(orders)?orders:[]).forEach(o=>{
    const no=String(o.invoiceNumber||o.invoiceNo||'');
    const has=!!(no||o.invoiceGenerated||o.invoiceId);
-   const cancelled=['cancelled','canceled','void','voided'].includes(String(o.invoiceStatus||o.status||'').toLowerCase());
-   if(!has||cancelled||refs.has(String(o.id||''))||(no&&nos.has(no)))return;
+   if(!has||refs.has(String(o.id||''))||(no&&nos.has(no)))return;
    all.push({kind:'order',data:o,source:norm(o.orderSource||o.source||o.portal||'Website'),amount:manualMoney(o.total??o.grandTotal??o.orderTotal??o.invoiceTotal??0)});
   });
   const chosen=all.filter(r=>r.source===key);
