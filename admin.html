@@ -872,7 +872,7 @@ function updateOrderBreadcrumb(){
  const crumb=$('orderCrumbSource');
  if(crumb){const names={amazon:'Amazon',manual:'Manual Order',gem:'GeM Portal',meesho:'Meesho',flipkart:'Flipkart'};crumb.hidden=orderSourceFilter==='all';crumb.textContent=orderSourceFilter==='all'?'':'› '+(names[orderSourceFilter]||orderSourceFilter);}
 }
-async function loadOrders(){const s=await db.collection('orders').orderBy('createdAt','desc').limit(300).get();orders=s.docs.map(d=>({id:d.id,...d.data()}));renderOrderPortalCards();const today=new Date();const todays=orders.filter(o=>{let d=dateOf(o);return d&&d.toDateString()===today.toDateString()});const amount=o=>{const raw=o.total??o.orderTotal??o.grandTotal??0;const n=typeof raw==='number'?raw:parseFloat(String(raw).replace(/[^0-9.]/g,''));return Number.isFinite(n)?n:0;};const totalValue=orders.reduce((a,o)=>a+amount(o),0),todayValue=todays.reduce((a,o)=>a+amount(o),0);$('totalOrders').textContent=orders.length;$('todayOrders').textContent=todays.length;$('pendingOrders').textContent=orders.filter(o=>(o.status||'Pending')==='Pending').length;$('completedOrders').textContent=orders.filter(o=>['Delivered','Completed'].includes(o.status)).length;$('cancelledOrders').textContent=orders.filter(o=>o.status==='Cancelled').length;updateBusinessBannerValues();$('totalOrderValue').textContent='₹'+totalValue.toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});$('todayOrderAmount').textContent='₹'+todayValue.toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});renderOrders();renderBillingQueue();Promise.all([loadManualInvoices(),loadBillingMasters()]).then(()=>{renderInvoiceHistory();renderBillingSummary();updateDashboardInvoiceValue();}).catch(e=>console.error('Billing data load:',e));const revenue=orders.filter(o=>o.paymentStatus==='Paid').reduce((a,o)=>a+amount(o),0);$('reports').innerHTML=`<p><b>Total orders:</b> ${orders.length} &nbsp; <b>Today's orders:</b> ${todays.length}</p><p><b>Total order value:</b> ₹${totalValue.toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2})}</p><p><b>Today's order amount:</b> ₹${todayValue.toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2})}</p><p><b>Verified paid order value:</b> ₹${revenue.toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2})}</p>`;}
+async function loadOrders(){const s=await db.collection('orders').orderBy('createdAt','desc').limit(300).get();orders=s.docs.map(d=>({id:d.id,...d.data()}));renderOrderPortalCards();const today=new Date();const todays=orders.filter(o=>{let d=dateOf(o);return d&&d.toDateString()===today.toDateString()});const amount=o=>{const raw=o.total??o.orderTotal??o.grandTotal??0;const n=typeof raw==='number'?raw:parseFloat(String(raw).replace(/[^0-9.]/g,''));return Number.isFinite(n)?n:0;};const totalValue=orders.reduce((a,o)=>a+amount(o),0),todayValue=todays.reduce((a,o)=>a+amount(o),0);$('totalOrders').textContent=orders.length;$('todayOrders').textContent=todays.length;$('pendingOrders').textContent=orders.filter(o=>(o.status||'Pending')==='Pending').length;$('completedOrders').textContent=orders.filter(o=>['Delivered','Completed'].includes(o.status)).length;$('cancelledOrders').textContent=orders.filter(o=>o.status==='Cancelled').length;updateBusinessBannerValues();$('totalOrderValue').textContent='₹'+totalValue.toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});$('todayOrderAmount').textContent='₹'+todayValue.toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});renderOrders();renderBillingQueue();const revenue=orders.filter(o=>o.paymentStatus==='Paid').reduce((a,o)=>a+amount(o),0);$('reports').innerHTML=`<p><b>Total orders:</b> ${orders.length} &nbsp; <b>Today's orders:</b> ${todays.length}</p><p><b>Total order value:</b> ₹${totalValue.toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2})}</p><p><b>Today's order amount:</b> ₹${todayValue.toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2})}</p><p><b>Verified paid order value:</b> ₹${revenue.toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2})}</p>`;}
 function renderOrders(){const q=$('orderSearch').value.toLowerCase();const todayKey=new Date().toDateString();$('orders').innerHTML=orders.filter(o=>{const d=dateOf(o),st=o.status||'Pending';const match=orderFilter==='all'||(orderFilter==='today'&&d&&d.toDateString()===todayKey)||(orderFilter==='pending'&&st==='Pending')||(orderFilter==='completed'&&['Delivered','Completed'].includes(st))||(orderFilter==='cancelled'&&st==='Cancelled');return match&&(orderSourceFilter==='all'||orderSourceKey(o)===orderSourceFilter)&&(o.id+' '+(o.customerName||'')+' '+(o.customerMobile||'')+' '+(o.orderSource||o.source||o.portal||'')).toLowerCase().includes(q)}).map(o=>`<article class="order"><b>Order ID: <button class="secondary" data-order-invoice="${esc(o.id)}" style="color:#0755b8;text-decoration:underline;background:transparent;box-shadow:none;padding:0">${esc(o.id)}</button></b><p>${esc(o.customerName)} · ${esc(o.customerMobile)} · ${esc(o.customerEmail)}</p><p>Address: ${esc([o.deliveryAddress,o.city,o.state,o.pincode,o.landmark].filter(Boolean).join(', '))}</p><p>Items: ${esc((o.items||[]).map(x=>x.name+' × '+x.qty).join(', '))}</p><p>Total: ₹${esc(o.total||0)} · Payment: ${esc(o.paymentStatus||'Pending')} · ${dateOf(o)?.toLocaleString('en-IN')||'Date unavailable'}</p><p>UTR: ${esc(o.utr||o.transactionId||'Not submitted')}</p><div class="fields"><label>Order Status<select id="os-${esc(o.id)}">${['Pending','Confirmed','Processing','Shipped','Delivered','Cancelled'].map(x=>`<option ${x===(o.status||'Pending')?'selected':''}>${x}</option>`).join('')}</select></label><label>Payment Status<select id="pay-${esc(o.id)}">${['Pending','Paid','Failed'].map(x=>`<option ${x===(o.paymentStatus||'Pending')?'selected':''}>${x}</option>`).join('')}</select></label></div><p><button data-order="${esc(o.id)}">Save Order Status</button><span id="om-${esc(o.id)}" class="status"></span></p></article>`).join('')||'<p>No matching orders.</p>';$('orders').querySelectorAll('[data-order-invoice]').forEach(b=>b.onclick=()=>openOrderInvoice(orders.find(o=>o.id===b.dataset.orderInvoice)));$('orders').querySelectorAll('[data-order]').forEach(b=>b.onclick=async()=>{let id=b.dataset.order;b.disabled=true;const original=b.textContent;b.textContent='Saving...';try{await db.collection('orders').doc(id).update({status:$('os-'+id).value,paymentStatus:$('pay-'+id).value,updatedAt:firebase.firestore.FieldValue.serverTimestamp()});await loadOrders();toast('✓ Order status and payment status saved successfully.');}catch(e){const liveBtn=[...$('orders').querySelectorAll('[data-order]')].find(x=>x.dataset.order===id);if(liveBtn){liveBtn.disabled=false;liveBtn.textContent=original;}say('om-'+id,'Save failed: '+e.message,true);toast('Order save failed: '+e.message,true);}});}
 async function loadPaymentSubmissions(){const s=await db.collection('paymentSubmissions').orderBy('submittedAt','desc').limit(300).get();const pendingDocs=s.docs.filter(d=>!['verified','paid','rejected','cancelled','canceled'].includes(String(d.data().status||'submitted').toLowerCase()));const pendingAmount=pendingDocs.reduce((sum,d)=>{const raw=d.data().paidAmount??d.data().amount??d.data().paymentAmount??0;const n=typeof raw==='number'?raw:parseFloat(String(raw).replace(/[^0-9.]/g,''));return sum+(Number.isFinite(n)?n:0);},0);const pendingBadge=document.querySelector('[data-live-value="pendingOrderPayment"]');if(pendingBadge)pendingBadge.textContent='₹'+pendingAmount.toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});if(s.empty){$('paymentSubmissions').textContent='No customer payment submissions yet.';return;}$('paymentSubmissions').innerHTML=s.docs.map(d=>{const x=d.data();return `<article class="order"><b>Order ID: ${esc(x.orderId||d.id)}</b><p>Customer: ${esc(x.customerName||'')} · ${esc(x.customerEmail||'')}</p><p>Payment Date: ${esc(x.paidDate||'—')} · Paid Amount: ₹${esc(x.paidAmount??'—')}</p><p>Transaction / UTR Number: <b>${esc(x.transactionNumber||'—')}</b></p><p>Verification: ${esc(x.status||'Submitted')}</p><button data-verify-payment="${esc(d.id)}">Confirm Payment (Mark Paid)</button><span id="pmsg-${esc(d.id)}" class="status"></span></article>`}).join('');$('paymentSubmissions').querySelectorAll('[data-verify-payment]').forEach(b=>b.onclick=async()=>{const id=b.dataset.verifyPayment,x=s.docs.find(d=>d.id===id)?.data();if(!x)return;if(!confirm('Confirm that this payment matches your bank / UPI record?'))return;try{await db.collection('paymentSubmissions').doc(id).update({status:'Verified',verifiedAt:firebase.firestore.FieldValue.serverTimestamp(),verifiedBy:auth.currentUser.uid});await db.collection('orders').doc(x.orderId||id).update({paymentStatus:'Paid',utr:x.transactionNumber,transactionId:x.transactionNumber,paidAmount:x.paidAmount,paidDate:x.paidDate,updatedAt:firebase.firestore.FieldValue.serverTimestamp()});say('pmsg-'+id,'Payment verified and order marked Paid.');await loadPaymentSubmissions();await loadOrders();}catch(e){say('pmsg-'+id,'Verification failed: '+e.message,true);}});}
 async function loadCustomers(){
@@ -1249,6 +1249,80 @@ async function saveManualBill(){
  }
  finally{btn.disabled=false;}
 }
+
+function invoiceOrderPayload(inv,existing={}){
+ const src=String(inv.orderSource||inv.source||inv.portal||'Manual Order');
+ const items=(Array.isArray(inv.items)?inv.items:[]).map(x=>({
+  name:String(x.name||x.particular||x.productName||''),
+  qty:Number(x.qty??x.quantity??1)||1,
+  unitPrice:Number(x.unitPriceIncl??x.unitPrice??x.rate??0)||0,
+  amount:Number(x.amount??x.total??0)||0,
+  hsn:x.hsn||x.hsnCode||''
+ })).filter(x=>x.name);
+ const created=inv.createdAt||inv.invoiceDate||new Date().toISOString();
+ let createdAt=created;
+ if(typeof created==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(created)){
+  const [y,m,d]=created.split('-').map(Number);
+  createdAt=firebase.firestore.Timestamp.fromDate(new Date(y,m-1,d,12,0,0));
+ }
+ return {
+  linkedInvoiceId:inv.id,invoiceId:inv.id,invoiceNumber:inv.invoiceNumber||'',
+  orderRef:inv.orderRef||inv.orderId||'',orderSource:src,source:src,
+  customerName:inv.customerName||'',customerMobile:inv.customerMobile||'',
+  customerEmail:inv.customerEmail||'',deliveryAddress:inv.customerAddress||'',
+  state:inv.customerState||'',pincode:inv.customerPincode||'',
+  items,total:Number(inv.total??0)||0,
+  status:existing.status||'Pending',paymentStatus:existing.paymentStatus||'Pending',
+  createdAt:existing.createdAt||createdAt,
+  updatedAt:firebase.firestore.FieldValue.serverTimestamp(),
+  generatedFromInvoice:true
+ };
+}
+async function syncInvoicesIntoOrders(){
+ const eligible=(Array.isArray(manualInvoicesCache)?manualInvoicesCache:[]).filter(inv=>{
+  const st=String(inv.status||'ACTIVE').toUpperCase();
+  return st==='ACTIVE'&&inv.billType!=='Blank Bill'&&Array.isArray(inv.items)&&inv.items.length>0;
+ });
+ if(!eligible.length)return;
+ const snap=await db.collection('orders').get();
+ const existing=snap.docs.map(d=>({id:d.id,...d.data()}));
+ const batchWrites=[];
+ for(const inv of eligible){
+  const refText=String(inv.orderRef||inv.orderId||'').trim();
+  let match=existing.find(o=>o.linkedInvoiceId===inv.id||o.invoiceId===inv.id);
+  if(!match&&refText){
+   match=existing.find(o=>String(o.id||'')===refText||String(o.orderId||'')===refText||String(o.orderRef||'')===refText);
+  }
+  const docId=match?match.id:'invoice_'+inv.id;
+  const ref=db.collection('orders').doc(docId);
+  batchWrites.push({ref,data:invoiceOrderPayload(inv,match||{})});
+ }
+ for(let i=0;i<batchWrites.length;i+=400){
+  const batch=db.batch();
+  batchWrites.slice(i,i+400).forEach(x=>batch.set(x.ref,x.data,{merge:true}));
+  await batch.commit();
+ }
+ const refreshed=await db.collection('orders').orderBy('createdAt','desc').limit(300).get();
+ orders=refreshed.docs.map(d=>({id:d.id,...d.data()}));
+ renderOrderPortalCards();
+ if(typeof renderOrders==='function')renderOrders();
+ const count=id=>{const el=$(id);if(el)el.textContent=orders.filter(o=>!o.generatedFromInvoice||o.generatedFromInvoice).length;};
+ count('totalOrders');
+ const today=new Date().toDateString();
+ const todayRows=orders.filter(o=>{const d=dateOf(o);return d&&d.toDateString()===today;});
+ const pending=orders.filter(o=>(o.status||'Pending')==='Pending').length;
+ const completed=orders.filter(o=>['Delivered','Completed'].includes(o.status)).length;
+ const cancelled=orders.filter(o=>o.status==='Cancelled').length;
+ if($('todayOrders'))$('todayOrders').textContent=todayRows.length;
+ if($('pendingOrders'))$('pendingOrders').textContent=pending;
+ if($('completedOrders'))$('completedOrders').textContent=completed;
+ if($('cancelledOrders'))$('cancelledOrders').textContent=cancelled;
+ const money=o=>{const v=o.total??o.orderTotal??o.grandTotal??0;const n=typeof v==='number'?v:parseFloat(String(v).replace(/[^0-9.]/g,''));return Number.isFinite(n)?n:0;};
+ const fmt=n=>'₹'+n.toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
+ if($('totalOrderValue'))$('totalOrderValue').textContent=fmt(orders.reduce((a,o)=>a+money(o),0));
+ if($('todayOrderAmount'))$('todayOrderAmount').textContent=fmt(todayRows.reduce((a,o)=>a+money(o),0));
+}
+
 async function loadManualInvoices(){
  let snap;
  try{
@@ -1264,6 +1338,8 @@ async function loadManualInvoices(){
    return bv-av;
   });
  updateDashboardInvoiceValue();
+ try{await syncInvoicesIntoOrders();}
+ catch(syncError){console.error('Invoice-to-order sync failed:',syncError);say('manualBillStatus','Invoice saved, but Order section sync failed: '+(syncError.code||syncError.message),true);}
  return manualInvoicesCache;
 }
 
@@ -1890,8 +1966,15 @@ async function clearPreviousBillingRecords(){
  finally{if(btn)btn.disabled=false;}
 }
 
-async function start(u){if(!await admin(u)){await auth.signOut();$('loginMsg').textContent='This account is not authorised as Admin.';return;}$('login').style.display='none';$('app').style.display='block';$('logout').hidden=false;try{await Promise.all([loadProducts(),loadOrders(),loadCustomers(),loadPaymentSubmissions(),loadManualInvoices(),loadBillingMasters()]);document.querySelectorAll('.admin-section').forEach(s=>s.hidden=true);updateBusinessBannerValues();
-document.querySelectorAll('.admin-nav .nav-btn').forEach(b=>b.classList.toggle('active',b.dataset.section==='dashboard'));const hint=document.querySelector('.section-hint');if(hint)hint.style.display='';}catch(e){alert('Dashboard load error: '+e.message)}}$('loginForm').onsubmit=async e=>{e.preventDefault();try{let c=await auth.signInWithEmailAndPassword($('email').value.trim(),$('password').value);await start(c.user)}catch(e){$('loginMsg').textContent=e.message}};$('logout').onclick=()=>auth.signOut();$('productSearch').oninput=renderProducts;$('orderSearch').oninput=renderOrders;
+async function start(u){if(!await admin(u)){await auth.signOut();$('loginMsg').textContent='This account is not authorised as Admin.';return;}$('login').style.display='none';$('app').style.display='block';$('logout').hidden=false;try{
+ await Promise.all([loadProducts(),loadCustomers(),loadPaymentSubmissions(),loadBillingMasters()]);
+ await loadManualInvoices();
+ await loadOrders();
+ renderInvoiceHistory();renderBillingSummary();updateDashboardInvoiceValue();updateBusinessBannerValues();
+ document.querySelectorAll('.admin-section').forEach(s=>s.hidden=true);
+ document.querySelectorAll('.admin-nav .nav-btn').forEach(b=>b.classList.toggle('active',b.dataset.section==='dashboard'));
+ const hint=document.querySelector('.section-hint');if(hint)hint.style.display='';
+ }catch(e){console.error('Admin dashboard initialization failed:',e);alert('Dashboard load error: '+e.message)}}$('loginForm').onsubmit=async e=>{e.preventDefault();try{let c=await auth.signInWithEmailAndPassword($('email').value.trim(),$('password').value);await start(c.user)}catch(e){$('loginMsg').textContent=e.message}};$('logout').onclick=()=>auth.signOut();$('productSearch').oninput=renderProducts;$('orderSearch').oninput=renderOrders;
 $('billingSearch').oninput=renderBillingQueue;
 $('openBlankBill').onclick=()=>openManualBillEditor();$('manualBillType').addEventListener('change',updateBlankBillMode);$('previewBlankBill').onclick=openBlankInvoicePreview;$('manualCustomerName').addEventListener('input',applyBillingCustomerByName);$('manualCustomerName').addEventListener('change',applyBillingCustomerByName);$('manualCustomerName').addEventListener('blur',applyBillingCustomerByName);$('addBillItemRow').onclick=()=>addManualBillRow();
 $('closeManualBill').onclick=closeManualBillEditor;
