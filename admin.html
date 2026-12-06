@@ -865,25 +865,40 @@ function orderSourceKey(o){
  return 'manual';
 }
 function portalInvoiceRows(){
- // Count every issued invoice (ACTIVE or CANCELLED), but never drafts or blank bills.
+ // Each issued invoice contributes exactly once. A real order can be paired with
+ // only one invoice; shared/duplicate orderRef values must not swallow invoices.
  const docs=(Array.isArray(manualInvoicesCache)?manualInvoicesCache:[]).filter(x=>{
   const st=String(x.status||'ACTIVE').trim().toLowerCase();
   const bt=String(x.billType||'').trim().toLowerCase();
   return !!x.invoiceNumber && !['draft','pending draft'].includes(st) && bt!=='blank bill';
  });
  const rows=[];
+ const usedOrderIds=new Set();
+ const orderRows=Array.isArray(orders)?orders:[];
  docs.forEach(x=>{
   const src=normalizeOrderSource(x.orderSource||x.source||x.portal,'manual');
-  const refText=String(x.orderRef||x.orderId||'');
-  const match=(Array.isArray(orders)?orders:[]).find(o=>o.linkedInvoiceId===x.id||o.invoiceId===x.id||String(o.invoiceNumber||o.invoiceNo||'')===String(x.invoiceNumber||'')||(refText&&String(o.id||'')===refText));
+  const refText=String(x.orderRef||x.orderId||'').trim();
+  // Prefer explicit invoice linkage. Never let one order satisfy two invoices.
+  let match=orderRows.find(o=>!usedOrderIds.has(String(o.id||'')) &&
+   (String(o.linkedInvoiceId||'')===String(x.id)||String(o.invoiceId||'')===String(x.id)));
+  if(!match&&x.invoiceNumber){
+   match=orderRows.find(o=>!usedOrderIds.has(String(o.id||'')) &&
+    String(o.invoiceNumber||o.invoiceNo||'')===String(x.invoiceNumber));
+  }
+  if(!match&&refText){
+   const candidates=orderRows.filter(o=>!usedOrderIds.has(String(o.id||'')) &&
+    (String(o.id||'')===refText||String(o.orderId||'')===refText||String(o.orderRef||'')===refText));
+   if(candidates.length===1)match=candidates[0];
+  }
   if(match){
+   usedOrderIds.add(String(match.id||''));
    // Invoice Register's selected source is authoritative for portal assignment.
    match.orderSource=src;match.source=src;match.portal=src;
-   if(String(x.status||'').toLowerCase()==='cancelled')match.status='Cancelled';
+   if(['cancelled','canceled','void','voided'].includes(String(x.status||'').toLowerCase()))match.status='Cancelled';
    match._countedInvoice=true;
    return;
   }
-  rows.push({id:'invoice_'+x.id,invoiceRecordId:x.id,invoiceNumber:x.invoiceNumber,orderSource:src,source:src,portal:src,customerName:x.customerName||'Customer',customerMobile:x.customerMobile||'',customerEmail:x.customerEmail||'',deliveryAddress:x.customerAddress||'',items:Array.isArray(x.items)?x.items:[],total:Number(x.total||0),status:String(x.status||'ACTIVE').toLowerCase()==='cancelled'?'Cancelled':'Invoice',invoiceStatus:x.status||'ACTIVE',paymentStatus:x.paymentStatus||'—',createdAt:x.invoiceDate||x.createdAt,generatedFromInvoice:true,_invoiceOnly:true,_countedInvoice:true});
+  rows.push({id:'invoice_'+x.id,invoiceRecordId:x.id,invoiceNumber:x.invoiceNumber,orderSource:src,source:src,portal:src,customerName:x.customerName||'Customer',customerMobile:x.customerMobile||'',customerEmail:x.customerEmail||'',deliveryAddress:x.customerAddress||'',items:Array.isArray(x.items)?x.items:[],total:Number(x.total||0),status:['cancelled','canceled','void','voided'].includes(String(x.status||'').toLowerCase())?'Cancelled':'Invoice',invoiceStatus:x.status||'ACTIVE',paymentStatus:x.paymentStatus||'—',createdAt:x.invoiceDate||x.createdAt,generatedFromInvoice:true,_invoiceOnly:true,_countedInvoice:true});
  });
  return rows;
 }
