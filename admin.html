@@ -847,19 +847,22 @@ $('products').querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=> $('edit-
 function dateOf(o){let d=o.createdAt?.toDate?o.createdAt.toDate():o.createdAt?.seconds?new Date(o.createdAt.seconds*1000):null;return d;}
 
 function orderSourceKey(o){
- const raw=String(o.orderSource||o.source||o.portal||o.salesChannel||'').toLowerCase();
+ const raw=[o?.orderSource,o?.source,o?.portal,o?.salesChannel,o?.channel,o?.platform].filter(Boolean).join(' ').toLowerCase();
  if(raw.includes('amazon'))return'amazon';
  if(raw.includes('flipkart'))return'flipkart';
  if(raw.includes('meesho'))return'meesho';
  if(raw.includes('gem'))return'gem';
- if(raw.includes('manual'))return'manual';
- if(raw.includes('website')||raw.includes('web'))return'website';
+ if(raw.includes('website')||raw.includes('web')||raw.includes('online'))return'website';
  return'manual';
+}
+function orderSourceLabel(o){
+ const key=orderSourceKey(o);
+ return ({website:'Website',flipkart:'Flipkart',amazon:'Amazon',meesho:'Meesho',gem:'GeM Portal',manual:'Manual Order'})[key];
 }
 function renderOrderPortalCards(){
  const host=$('orderPortalCards');if(!host)return;
  const money=o=>{const raw=o.total??o.orderTotal??o.grandTotal??0;const n=typeof raw==='number'?raw:parseFloat(String(raw).replace(/[^0-9.]/g,''));return Number.isFinite(n)?n:0;};
- const defs=['amazon','manual','gem','meesho','flipkart'];
+ const defs=['website','amazon','manual','gem','meesho','flipkart'];
  defs.forEach(key=>{
   const rows=(Array.isArray(orders)?orders:[]).filter(o=>orderSourceKey(o)===key);
   const amount=rows.reduce((sum,o)=>sum+money(o),0);
@@ -872,7 +875,7 @@ function updateOrderBreadcrumb(){
  const crumb=$('orderCrumbSource');
  if(crumb){const names={amazon:'Amazon',manual:'Manual Order',gem:'GeM Portal',meesho:'Meesho',flipkart:'Flipkart'};crumb.hidden=orderSourceFilter==='all';crumb.textContent=orderSourceFilter==='all'?'':'› '+(names[orderSourceFilter]||orderSourceFilter);}
 }
-async function loadOrders(){const s=await db.collection('orders').orderBy('createdAt','desc').limit(300).get();orders=s.docs.map(d=>({id:d.id,...d.data()}));renderOrderPortalCards();const today=new Date();const todays=orders.filter(o=>{let d=dateOf(o);return d&&d.toDateString()===today.toDateString()});const amount=o=>{const raw=o.total??o.orderTotal??o.grandTotal??0;const n=typeof raw==='number'?raw:parseFloat(String(raw).replace(/[^0-9.]/g,''));return Number.isFinite(n)?n:0;};const totalValue=orders.reduce((a,o)=>a+amount(o),0),todayValue=todays.reduce((a,o)=>a+amount(o),0);$('totalOrders').textContent=orders.length;$('todayOrders').textContent=todays.length;$('pendingOrders').textContent=orders.filter(o=>(o.status||'Pending')==='Pending').length;$('completedOrders').textContent=orders.filter(o=>['Delivered','Completed'].includes(o.status)).length;$('cancelledOrders').textContent=orders.filter(o=>o.status==='Cancelled').length;updateBusinessBannerValues();$('totalOrderValue').textContent='₹'+totalValue.toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});$('todayOrderAmount').textContent='₹'+todayValue.toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});renderOrders();renderBillingQueue();const revenue=orders.filter(o=>o.paymentStatus==='Paid').reduce((a,o)=>a+amount(o),0);$('reports').innerHTML=`<p><b>Total orders:</b> ${orders.length} &nbsp; <b>Today's orders:</b> ${todays.length}</p><p><b>Total order value:</b> ₹${totalValue.toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2})}</p><p><b>Today's order amount:</b> ₹${todayValue.toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2})}</p><p><b>Verified paid order value:</b> ₹${revenue.toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2})}</p>`;}
+async function loadOrders(){const s=await db.collection('orders').orderBy('createdAt','desc').get();orders=s.docs.map(d=>({id:d.id,...d.data()}));renderOrderPortalCards();const today=new Date();const todays=orders.filter(o=>{let d=dateOf(o);return d&&d.toDateString()===today.toDateString()});const amount=o=>{const raw=o.total??o.orderTotal??o.grandTotal??0;const n=typeof raw==='number'?raw:parseFloat(String(raw).replace(/[^0-9.]/g,''));return Number.isFinite(n)?n:0;};const totalValue=orders.reduce((a,o)=>a+amount(o),0),todayValue=todays.reduce((a,o)=>a+amount(o),0);$('totalOrders').textContent=orders.length;$('todayOrders').textContent=todays.length;$('pendingOrders').textContent=orders.filter(o=>(o.status||'Pending')==='Pending').length;$('completedOrders').textContent=orders.filter(o=>['Delivered','Completed'].includes(o.status)).length;$('cancelledOrders').textContent=orders.filter(o=>o.status==='Cancelled').length;updateBusinessBannerValues();$('totalOrderValue').textContent='₹'+totalValue.toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});$('todayOrderAmount').textContent='₹'+todayValue.toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});renderOrders();renderBillingQueue();const revenue=orders.filter(o=>o.paymentStatus==='Paid').reduce((a,o)=>a+amount(o),0);$('reports').innerHTML=`<p><b>Total orders:</b> ${orders.length} &nbsp; <b>Today's orders:</b> ${todays.length}</p><p><b>Total order value:</b> ₹${totalValue.toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2})}</p><p><b>Today's order amount:</b> ₹${todayValue.toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2})}</p><p><b>Verified paid order value:</b> ₹${revenue.toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2})}</p>`;}
 function renderOrders(){const q=$('orderSearch').value.toLowerCase();const todayKey=new Date().toDateString();$('orders').innerHTML=orders.filter(o=>{const d=dateOf(o),st=o.status||'Pending';const match=orderFilter==='all'||(orderFilter==='today'&&d&&d.toDateString()===todayKey)||(orderFilter==='pending'&&st==='Pending')||(orderFilter==='completed'&&['Delivered','Completed'].includes(st))||(orderFilter==='cancelled'&&st==='Cancelled');return match&&(orderSourceFilter==='all'||orderSourceKey(o)===orderSourceFilter)&&(o.id+' '+(o.customerName||'')+' '+(o.customerMobile||'')+' '+(o.orderSource||o.source||o.portal||'')).toLowerCase().includes(q)}).map(o=>`<article class="order"><b>Order ID: <button class="secondary" data-order-invoice="${esc(o.id)}" style="color:#0755b8;text-decoration:underline;background:transparent;box-shadow:none;padding:0">${esc(o.id)}</button></b><p>${esc(o.customerName)} · ${esc(o.customerMobile)} · ${esc(o.customerEmail)}</p><p>Address: ${esc([o.deliveryAddress,o.city,o.state,o.pincode,o.landmark].filter(Boolean).join(', '))}</p><p>Items: ${esc((o.items||[]).map(x=>x.name+' × '+x.qty).join(', '))}</p><p>Total: ₹${esc(o.total||0)} · Payment: ${esc(o.paymentStatus||'Pending')} · ${dateOf(o)?.toLocaleString('en-IN')||'Date unavailable'}</p><p>UTR: ${esc(o.utr||o.transactionId||'Not submitted')}</p><div class="fields"><label>Order Status<select id="os-${esc(o.id)}">${['Pending','Confirmed','Processing','Shipped','Delivered','Cancelled'].map(x=>`<option ${x===(o.status||'Pending')?'selected':''}>${x}</option>`).join('')}</select></label><label>Payment Status<select id="pay-${esc(o.id)}">${['Pending','Paid','Failed'].map(x=>`<option ${x===(o.paymentStatus||'Pending')?'selected':''}>${x}</option>`).join('')}</select></label></div><p><button data-order="${esc(o.id)}">Save Order Status</button><span id="om-${esc(o.id)}" class="status"></span></p></article>`).join('')||'<p>No matching orders.</p>';$('orders').querySelectorAll('[data-order-invoice]').forEach(b=>b.onclick=()=>openOrderInvoice(orders.find(o=>o.id===b.dataset.orderInvoice)));$('orders').querySelectorAll('[data-order]').forEach(b=>b.onclick=async()=>{let id=b.dataset.order;b.disabled=true;const original=b.textContent;b.textContent='Saving...';try{await db.collection('orders').doc(id).update({status:$('os-'+id).value,paymentStatus:$('pay-'+id).value,updatedAt:firebase.firestore.FieldValue.serverTimestamp()});await loadOrders();toast('✓ Order status and payment status saved successfully.');}catch(e){const liveBtn=[...$('orders').querySelectorAll('[data-order]')].find(x=>x.dataset.order===id);if(liveBtn){liveBtn.disabled=false;liveBtn.textContent=original;}say('om-'+id,'Save failed: '+e.message,true);toast('Order save failed: '+e.message,true);}});}
 async function loadPaymentSubmissions(){const s=await db.collection('paymentSubmissions').orderBy('submittedAt','desc').limit(300).get();const pendingDocs=s.docs.filter(d=>!['verified','paid','rejected','cancelled','canceled'].includes(String(d.data().status||'submitted').toLowerCase()));const pendingAmount=pendingDocs.reduce((sum,d)=>{const raw=d.data().paidAmount??d.data().amount??d.data().paymentAmount??0;const n=typeof raw==='number'?raw:parseFloat(String(raw).replace(/[^0-9.]/g,''));return sum+(Number.isFinite(n)?n:0);},0);const pendingBadge=document.querySelector('[data-live-value="pendingOrderPayment"]');if(pendingBadge)pendingBadge.textContent='₹'+pendingAmount.toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});if(s.empty){$('paymentSubmissions').textContent='No customer payment submissions yet.';return;}$('paymentSubmissions').innerHTML=s.docs.map(d=>{const x=d.data();return `<article class="order"><b>Order ID: ${esc(x.orderId||d.id)}</b><p>Customer: ${esc(x.customerName||'')} · ${esc(x.customerEmail||'')}</p><p>Payment Date: ${esc(x.paidDate||'—')} · Paid Amount: ₹${esc(x.paidAmount??'—')}</p><p>Transaction / UTR Number: <b>${esc(x.transactionNumber||'—')}</b></p><p>Verification: ${esc(x.status||'Submitted')}</p><button data-verify-payment="${esc(d.id)}">Confirm Payment (Mark Paid)</button><span id="pmsg-${esc(d.id)}" class="status"></span></article>`}).join('');$('paymentSubmissions').querySelectorAll('[data-verify-payment]').forEach(b=>b.onclick=async()=>{const id=b.dataset.verifyPayment,x=s.docs.find(d=>d.id===id)?.data();if(!x)return;if(!confirm('Confirm that this payment matches your bank / UPI record?'))return;try{await db.collection('paymentSubmissions').doc(id).update({status:'Verified',verifiedAt:firebase.firestore.FieldValue.serverTimestamp(),verifiedBy:auth.currentUser.uid});await db.collection('orders').doc(x.orderId||id).update({paymentStatus:'Paid',utr:x.transactionNumber,transactionId:x.transactionNumber,paidAmount:x.paidAmount,paidDate:x.paidDate,updatedAt:firebase.firestore.FieldValue.serverTimestamp()});say('pmsg-'+id,'Payment verified and order marked Paid.');await loadPaymentSubmissions();await loadOrders();}catch(e){say('pmsg-'+id,'Verification failed: '+e.message,true);}});}
 async function loadCustomers(){
@@ -1156,6 +1159,7 @@ function openManualBillEditor(doc=null){
  $('manualBillEditor').hidden=false;refreshBillingMasterSuggestions();
  $('manualBillHeading').textContent=doc?'Edit Bill '+(doc.invoiceNumber||''):'Create Blank / Manual Bill';
  $('manualBillType').value=doc?.billType||'Blank Bill';
+ $('manualOrderSource').value=doc?.orderSource||doc?.source||'Manual Order';
  $('manualBillDate').value=doc?.invoiceDate||'';
  $('manualCustomerName').value=doc?.customerName||'';
  $('manualCustomerMobile').value=doc?.customerMobile||'';
@@ -1174,6 +1178,7 @@ function openManualBillEditor(doc=null){
 }
 function openManualBillEditorFromOrder(o,type){
  openManualBillEditor();
+ $('manualOrderSource').value=orderSourceLabel(o);
  $('manualBillHeading').textContent='Create Bill for Order '+o.id;
  $('manualBillType').value=type||'GST Tax Invoice';
  $('manualCustomerName').value=o.customerName||'';
@@ -1251,7 +1256,10 @@ async function saveManualBill(){
 }
 
 function invoiceOrderPayload(inv,existing={}){
- const src=String(inv.orderSource||inv.source||inv.portal||'Manual Order');
+ const invSource=String(inv.orderSource||inv.source||inv.portal||'').trim();
+ const existingKey=orderSourceKey(existing);
+ const invIsManual=!invSource||/^manual\s*order$/i.test(invSource);
+ const src=invIsManual&&existingKey!=='manual'?orderSourceLabel(existing):(invSource||'Manual Order');
  const items=(Array.isArray(inv.items)?inv.items:[]).map(x=>({
   name:String(x.name||x.particular||x.productName||''),
   qty:Number(x.qty??x.quantity??1)||1,
@@ -1302,7 +1310,7 @@ async function syncInvoicesIntoOrders(){
   batchWrites.slice(i,i+400).forEach(x=>batch.set(x.ref,x.data,{merge:true}));
   await batch.commit();
  }
- const refreshed=await db.collection('orders').orderBy('createdAt','desc').limit(300).get();
+ const refreshed=await db.collection('orders').orderBy('createdAt','desc').get();
  orders=refreshed.docs.map(d=>({id:d.id,...d.data()}));
  renderOrderPortalCards();
  if(typeof renderOrders==='function')renderOrders();
