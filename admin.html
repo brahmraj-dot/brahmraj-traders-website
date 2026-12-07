@@ -1068,6 +1068,10 @@ function renderCustomerDirectory(){
  $('customers').querySelectorAll('[data-customer]').forEach(b=>b.onclick=()=>showCustomerHistory(customers[Number(b.dataset.customer)]));
 }
 function showCustomerHistory(c){
+ // Open the selected customer's ledger as the only visible Customer Management content.
+ // The directory list is restored through the Back to Customers control.
+ $('customers').innerHTML=`<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px"><button type="button" class="secondary" id="backToCustomerDirectory">← Back to Customer Directory</button><span style="font-weight:700;color:#17345f">Customer Ledger</span></div><div id="customerHistory"></div>`;
+ $('backToCustomerDirectory').onclick=()=>renderCustomerDirectory();
  const list=customerOrders(c),money=v=>{const n=Number(String(v??0).replace(/[^0-9.-]/g,''));return Number.isFinite(n)?n:0},fmt=v=>'₹'+money(v).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
  const total=list.reduce((a,o)=>a+money(o.total??o.grandTotal??o.orderTotal??o.invoiceTotal??0),0);
  const active=list.filter(o=>!dashboardCancelled(o));
