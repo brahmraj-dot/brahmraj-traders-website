@@ -1035,12 +1035,13 @@ async function loadPaymentSubmissions(){
    const customer=x.customerName||x.name||x.fullName||'Customer';
    const source=x.orderSource||x.source||x.portal||'Manual Order';
    const kind=x._paymentKind==='manualInvoice'?'manualInvoice':'order';
-   return `<tr><td>${i+1}</td><td>${esc(no)}</td><td>${esc(dateFmt(x))}</td><td>${esc(customer)}</td><td>${esc(source)}</td><td>${moneyFmt(total)}</td><td>${moneyFmt(paid)}</td><td>${moneyFmt(pending)}</td><td>${esc(x.paymentStatus|| (pending<=0?'Paid':'Pending'))}</td><td>${pending>0?`<button type="button" data-record-active-payment="${esc(x.id)}" data-payment-kind="${kind}">Record Payment</button>`:'<button type="button" disabled>Fully Paid</button>'}<span class="status" id="active-pay-msg-${esc(x.id)}"></span></td></tr>`;
+   const receivedDate=x.receivedDate||x.paidDate||x.paymentDate||x._linkedOrder?.receivedDate||x._linkedOrder?.paidDate||x._linkedOrder?.paymentDate||'—';
+   return `<tr><td>${i+1}</td><td>${esc(no)}</td><td>${esc(dateFmt(x))}</td><td>${esc(customer)}</td><td>${esc(source)}</td><td>${moneyFmt(total)}</td><td>${moneyFmt(paid)}</td><td>${esc(receivedDate)}</td><td>${moneyFmt(pending)}</td><td>${esc(x.paymentStatus|| (pending<=0?'Paid':'Pending'))}</td><td>${pending>0?`<button type="button" data-record-active-payment="${esc(x.id)}" data-payment-kind="${kind}">Record Payment</button>`:'<button type="button" disabled>Fully Paid</button>'}<span class="status" id="active-pay-msg-${esc(x.id)}"></span></td></tr>`;
   }).join('');
   const existing=$('paymentSubmissions');
   const submissionSnap=await db.collection('paymentSubmissions').orderBy('submittedAt','desc').limit(300).get();
   const submissions=submissionSnap.empty?'<p>No customer-submitted payment requests.</p>':submissionSnap.docs.map(d=>{const x=d.data();return `<article class="order"><b>Order ID: ${esc(x.orderId||d.id)}</b><p>Customer: ${esc(x.customerName||'')} · ${esc(x.customerEmail||'')}</p><p>Payment Date: ${esc(x.paidDate||'—')} · Paid Amount: ₹${esc(x.paidAmount??'—')}</p><p>Transaction / UTR Number: <b>${esc(x.transactionNumber||'—')}</b></p><p>Verification: ${esc(x.status||'Submitted')}</p><button data-verify-payment="${esc(d.id)}" ${String(x.status||'').toLowerCase()==='verified'?'disabled':''}>${String(x.status||'').toLowerCase()==='verified'?'Payment Already Verified':'Confirm Payment'}</button><span id="pmsg-${esc(d.id)}" class="status"></span></article>`}).join('');
-  existing.innerHTML=`<section class="order"><h2>All Active Invoices — Payment Verification</h2><p>All non-cancelled invoices are listed here, including invoices without an online payment submission. Record payment only after checking bank / UPI receipt.</p><div style="overflow:auto"><table><thead><tr><th>SN</th><th>Invoice Number</th><th>Date</th><th>Customer</th><th>Source</th><th>Invoice Amount</th><th>Received</th><th>Pending</th><th>Payment Status</th><th>Action</th></tr></thead><tbody>${invoiceRows||'<tr><td colspan="10">No active invoices found.</td></tr>'}</tbody></table></div></section><section class="order"><h2>Customer Payment Submissions</h2>${submissions}</section>`;
+  existing.innerHTML=`<section class="order"><h2>All Active Invoices — Payment Verification</h2><p>All non-cancelled invoices are listed here, including invoices without an online payment submission. Record payment only after checking bank / UPI receipt.</p><div style="overflow:auto"><table><thead><tr><th>SN</th><th>Invoice Number</th><th>Date</th><th>Customer</th><th>Source</th><th>Invoice Amount</th><th>Received Amount</th><th>Received Amount Date</th><th>Pending</th><th>Payment Status</th><th>Action</th></tr></thead><tbody>${invoiceRows||'<tr><td colspan="11">No active invoices found.</td></tr>'}</tbody></table></div></section><section class="order"><h2>Customer Payment Submissions</h2>${submissions}</section>`;
   existing.querySelectorAll('[data-record-active-payment]').forEach(b=>b.onclick=async()=>{
    const id=b.dataset.recordActivePayment,kind=b.dataset.paymentKind;
    const record=active.find(x=>String(x.id)===id&&((kind==='manualInvoice'&&x._paymentKind==='manualInvoice')||(kind==='order'&&x._paymentKind!=='manualInvoice')));
@@ -1050,19 +1051,48 @@ async function loadPaymentSubmissions(){
    if(entered===null)return;
    const amount=Number(String(entered).replace(/[^0-9.]/g,''));
    if(!Number.isFinite(amount)||amount<=0||amount>balance+0.009){alert('Enter a valid amount up to the pending balance.');return;}
-   if(!confirm(`Confirm receipt of ${moneyFmt(amount)} against this invoice after checking bank / UPI record?`))return;
+   const today=new Date().toISOString().slice(0,10);
+   const receivedDate=prompt('Enter the date on which this payment was actually received (YYYY-MM-DD):',today);
+   if(receivedDate===null)return;
+   const dateMatch=String(receivedDate).trim().match(/^(\\d{4})-(\\d{2})-(\\d{2})$/);
+   const validDate=dateMatch&&Number(dateMatch[2])>=1&&Number(dateMatch[2])<=12&&Number(dateMatch[3])>=1&&Number(dateMatch[3])<=31&&new Date(Number(dateMatch[1]),Number(dateMatch[2])-1,Number(dateMatch[3])).toISOString().slice(0,10)===String(receivedDate).trim();
+   if(!validDate){alert('Please enter a valid date in YYYY-MM-DD format.');return;}
+   if(!confirm(`Confirm receipt of ${moneyFmt(amount)} on ${receivedDate} against this invoice after checking bank / UPI record?`))return;
    try{
     const newPaid=Math.min(total,oldPaid+amount),fullyPaid=total>0&&newPaid>=total-0.009;
-    const collection=kind==='manualInvoice'?'manualInvoices':'orders';
-    await db.collection(collection).doc(id).update({
-     paymentStatus:fullyPaid?'Paid':'Partial',paidAmount:newPaid,
-     paidDate:new Date().toISOString().slice(0,10),
-     paymentHistory:firebase.firestore.FieldValue.arrayUnion({amount,paidAmount:amount,date:new Date().toISOString().slice(0,10),status:'Verified',verifiedAt:new Date().toISOString(),source:'Admin Payment Verification'}),
+    const updateData={
+     paymentStatus:fullyPaid?'Paid':'Partial',
+     paidAmount:newPaid,
+     amountReceived:newPaid,
+     receivedAmount:newPaid,
+     paidDate:receivedDate,
+     paymentDate:receivedDate,
+     receivedDate:receivedDate,
+     paymentHistory:firebase.firestore.FieldValue.arrayUnion({
+      amount:amount,paidAmount:amount,date:receivedDate,paidDate:receivedDate,receivedDate:receivedDate,
+      status:'Verified',verifiedAt:new Date().toISOString(),
+      source:'Admin Payment Verification'
+     }),
      updatedAt:firebase.firestore.FieldValue.serverTimestamp()
-    });
-    say('active-pay-msg-'+id,fullyPaid?'Payment recorded. Invoice fully paid.':'Partial payment recorded. Remaining balance is pending.');
-    await loadManualInvoices();await loadOrders();await loadPaymentSubmissions();
-   }catch(e){say('active-pay-msg-'+id,'Payment update failed: '+e.message,true);}
+    };
+    if(kind==='manualInvoice'){
+     await db.collection('manualInvoices').doc(id).update(updateData);
+     const linked=record._linkedOrder;
+     if(linked&&linked.id){
+      await db.collection('orders').doc(String(linked.id)).update(updateData);
+     }
+    }else{
+     await db.collection('orders').doc(id).update(updateData);
+    }
+    alert(`Payment recorded successfully.\nReceived: ${moneyFmt(newPaid)}\nReceived Date: ${receivedDate}\nPending: ${moneyFmt(Math.max(0,total-newPaid))}\nStatus: ${fullyPaid?'Paid':'Partial'}`);
+    await loadManualInvoices();
+    await loadOrders();
+    await loadPaymentSubmissions();
+   }catch(e){
+    console.error('Active invoice payment update failed:',e);
+    alert('Payment update failed: '+(e.code||'')+' '+(e.message||e));
+    const msg=$('active-pay-msg-'+id);if(msg){msg.textContent='Update failed: '+e.message;msg.className='status err';}
+   }
   });
   existing.querySelectorAll('[data-verify-payment]').forEach(b=>b.onclick=async()=>{
    const id=b.dataset.verifyPayment,doc=submissionSnap.docs.find(d=>d.id===id),x=doc?.data();
