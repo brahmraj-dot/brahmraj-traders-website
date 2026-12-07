@@ -2194,14 +2194,41 @@ document.querySelectorAll('#orderPortalCards [data-order-source]').forEach(b=>b.
 $('orderCrumbDashboard')?.addEventListener('click',()=>{
  orderSourceFilter='all';updateOrderBreadcrumb();renderOrderPortalCards();openAdminSection('dashboard');
 });
-document.querySelectorAll('[data-stat]').forEach(card=>card.addEventListener('click',()=>{const key=card.dataset.stat;
-if(key==='totalInvoiceValue'){openAdminSection('invoiceOptions');$('invoiceOptionDetails').hidden=true;$('invoiceOptionDetails').innerHTML='';$('invoiceOptionGrid').hidden=false;}
-else if(key==='businessReports'){openAdminSection('reports');}
-else if(key==='customerDirectory'){openAdminSection('customers');}
-else if(key==='productInventory'){$('productSearch').value='';renderProducts();openAdminSection('products');}
-else if(key==='paymentTransactions'||key==='pendingOrderPayment'){openAdminSection('paymentSubmissions');}
-else{orderFilter=({allOrders:'all',todayOrders:'today',pendingOrders:'pending',completedOrders:'completed',cancelledOrders:'cancelled',allOrderValue:'all',todayOrderAmount:'today'})[key]||'all';orderPortalMetric=key==='todayOrderAmount'?'amount':'qty';orderSourceFilter='all';updateOrderBreadcrumb();renderOrderPortalCards();$('orderSearch').value='';renderOrders();openAdminSection('orders');}
-}));
+// Dashboard card routing: capture clicks before any legacy card handlers.
+document.addEventListener('click',event=>{
+ const card=event.target.closest('[data-stat]');
+ if(!card)return;
+ const key=card.dataset.stat;
+ const routes={
+  allOrders:{section:'orders',filter:'all'},
+  todayOrders:{section:'orders',filter:'today'},
+  pendingOrders:{section:'orders',filter:'pending'},
+  completedOrders:{section:'orders',filter:'completed'},
+  cancelledOrders:{section:'orders',filter:'cancelled'},
+  allOrderValue:{section:'orders',filter:'all',metric:'amount'},
+  todayOrderAmount:{section:'orders',filter:'today',metric:'amount'}
+ };
+ if(routes[key]){
+  event.preventDefault();event.stopPropagation();event.stopImmediatePropagation();
+  const route=routes[key];
+  orderFilter=route.filter;orderPortalMetric=route.metric||'qty';orderSourceFilter='all';
+  const search=$('orderSearch');if(search)search.value='';
+  updateOrderBreadcrumb();openAdminSection('orders');renderOrderPortalCards();renderOrders();
+  return;
+ }
+ if(key==='totalInvoiceValue'){
+  event.preventDefault();event.stopPropagation();event.stopImmediatePropagation();
+  openAdminSection('invoiceOptions');$('invoiceOptionDetails').hidden=true;$('invoiceOptionDetails').innerHTML='';$('invoiceOptionGrid').hidden=false;
+ }else if(key==='businessReports'){
+  event.preventDefault();event.stopPropagation();event.stopImmediatePropagation();openAdminSection('reports');
+ }else if(key==='customerDirectory'){
+  event.preventDefault();event.stopPropagation();event.stopImmediatePropagation();openAdminSection('customers');
+ }else if(key==='productInventory'){
+  event.preventDefault();event.stopPropagation();event.stopImmediatePropagation();$('productSearch').value='';renderProducts();openAdminSection('products');
+ }else if(key==='paymentTransactions'||key==='pendingOrderPayment'){
+  event.preventDefault();event.stopPropagation();event.stopImmediatePropagation();openAdminSection('paymentSubmissions');
+ }
+},true);
 async function openInvoiceOption(kind){
  const host=$('invoiceOptionDetails'),grid=$('invoiceOptionGrid');if(!host||!grid)return;
  try{
