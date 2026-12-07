@@ -996,7 +996,7 @@ async function loadOrders(){const s=await db.collection('orders').orderBy('creat
 
 function renderOrders(){
  const q=$('orderSearch').value.toLowerCase(),todayKey=new Date().toDateString(),display=portalDisplayOrders();
- const visible=display.filter(o=>{const d=dateOf(o),st=o.status||'Pending';const match=o._invoiceOnly?orderFilter==='all':(orderFilter==='all'||(orderFilter==='today'&&d&&d.toDateString()===todayKey)||(orderFilter==='pending'&&st==='Pending')||(orderFilter==='completed'&&['Delivered','Completed'].includes(st))||(orderFilter==='cancelled'&&st==='Cancelled'));return match&&(orderSourceFilter==='all'||orderSourceKey(o)===orderSourceFilter)&&(o.id+' '+(o.invoiceNumber||'')+' '+(o.customerName||'')+' '+(o.customerMobile||'')+' '+(o.orderSource||o.source||o.portal||'')).toLowerCase().includes(q)});
+ const visible=display.filter(o=>{const d=dateOf(o),st=String(o.status||o.invoiceStatus||'Pending').trim().toLowerCase();const isCancelled=['cancelled','canceled','void','voided'].includes(st);const isCompleted=['delivered','completed'].includes(st);const isPending=!isCancelled&&!isCompleted&&['pending','confirmed','processing','shipped',''].includes(st);const match=o._invoiceOnly?orderFilter==='all':(orderFilter==='all'||(orderFilter==='today'&&d&&d.toDateString()===todayKey)||(orderFilter==='pending'&&isPending)||(orderFilter==='completed'&&isCompleted)||(orderFilter==='cancelled'&&isCancelled));return match&&(orderSourceFilter==='all'||orderSourceKey(o)===orderSourceFilter)&&(o.id+' '+(o.invoiceNumber||'')+' '+(o.customerName||'')+' '+(o.customerMobile||'')+' '+(o.orderSource||o.source||o.portal||'')).toLowerCase().includes(q)});
  $('orders').innerHTML=visible.map(o=>o._invoiceOnly?`<article class="order"><b>Invoice: <button class="secondary" data-open-portal-invoice="${esc(o.invoiceRecordId)}" style="color:#0755b8;text-decoration:underline;background:transparent;box-shadow:none;padding:0">${esc(o.invoiceNumber)}</button></b><p>${esc(o.customerName)} · ${esc(o.customerMobile)}</p><p>Source: ${esc(o.orderSource)} · Date: ${dateOf(o)?.toLocaleDateString('en-IN')||'Date unavailable'}</p><p>Items: ${esc((o.items||[]).map(x=>x.name+' × '+x.qty).join(', '))}</p><p>Total: ₹${esc(o.total)} · Invoice Status: ${esc(o.invoiceStatus|| (o.status==='Cancelled'?'CANCELLED':'ACTIVE'))}</p><button type="button" class="secondary" data-open-portal-invoice="${esc(o.invoiceRecordId)}">View Invoice</button></article>`:`<article class="order"><b>Order ID: <button class="secondary" data-order-invoice="${esc(o.id)}" style="color:#0755b8;text-decoration:underline;background:transparent;box-shadow:none;padding:0">${esc(o.id)}</button></b><p>${esc(o.customerName)} · ${esc(o.customerMobile)} · ${esc(o.customerEmail)}</p><p>Address: ${esc([o.deliveryAddress,o.city,o.state,o.pincode,o.landmark].filter(Boolean).join(', '))}</p><p>Items: ${esc((o.items||[]).map(x=>x.name+' × '+x.qty).join(', '))}</p><p>Total: ₹${esc(o.total||0)} · Payment: ${esc(o.paymentStatus||'Pending')} · ${dateOf(o)?.toLocaleString('en-IN')||'Date unavailable'}</p><p>UTR: ${esc(o.utr||o.transactionId||'Not submitted')}</p><div class="fields"><label>Order Status<select id="os-${esc(o.id)}">${['Pending','Confirmed','Processing','Shipped','Delivered','Cancelled'].map(x=>`<option ${x===(o.status||'Pending')?'selected':''}>${x}</option>`).join('')}</select></label><label>Payment Status<select id="pay-${esc(o.id)}">${['Pending','Paid','Failed'].map(x=>`<option ${x===(o.paymentStatus||'Pending')?'selected':''}>${x}</option>`).join('')}</select></label></div><p><button data-order="${esc(o.id)}">Save Order Status</button><span id="om-${esc(o.id)}" class="status"></span></p></article>`).join('')||'<p>No matching orders.</p>';
  $('orders').querySelectorAll('[data-open-portal-invoice]').forEach(b=>b.onclick=()=>{const d=manualInvoicesCache.find(x=>x.id===b.dataset.openPortalInvoice);if(d)printManualInvoice(d)});
  $('orders').querySelectorAll('[data-order-invoice]').forEach(b=>b.onclick=()=>openOrderInvoice(orders.find(o=>o.id===b.dataset.orderInvoice)));
@@ -1037,14 +1037,28 @@ async function loadCustomers(){
  refreshDashboardMetrics();
  if(added)console.info(`Customer Directory synced: ${added} invoice customers added.`);
 }
+function customerMatchesRecord(c,o){
+ const norm=v=>String(v||'').trim().toLowerCase().replace(/\s+/g,' ');
+ const digits=v=>String(v||'').replace(/\D/g,'');
+ const cEmail=norm(c.email),cMobile=digits(c.mobile||c.phone||c.phoneNumber),cGstin=norm(c.gstin||c.GSTIN).toUpperCase(),cName=norm(c.name||c.fullName);
+ const oEmail=norm(o.customerEmail||o.email),oMobile=digits(o.customerMobile||o.mobile||o.phone||o.phoneNumber),oGstin=norm(o.customerGSTIN||o.gstin||o.GSTIN).toUpperCase(),oName=norm(o.customerName||o.name||o.fullName||o.shippingName);
+ const identityConflict=(cMobile&&oMobile&&cMobile!==oMobile)||(cEmail&&oEmail&&cEmail!==oEmail)||(cGstin&&oGstin&&cGstin!==oGstin);
+ return !identityConflict&&((!!cMobile&&cMobile===oMobile)||(!!cEmail&&cEmail===oEmail)||(!!cGstin&&cGstin===oGstin)||(!!cName&&cName===oName));
+}
 function customerOrders(c){
- const email=(c.email||'').toLowerCase(),mobile=String(c.mobile||c.phone||c.phoneNumber||'').replace(/\D/g,'');
- const name=(c.name||c.fullName||'').trim().toLowerCase();
- return orders.filter(o=>{
-  const oe=(o.customerEmail||o.email||'').toLowerCase();
-  const om=String(o.customerMobile||o.mobile||o.phone||'').replace(/\D/g,'');
-  const on=(o.customerName||o.name||'').trim().toLowerCase();
-  return (email&&oe===email)||(mobile&&om===mobile)||(!email&&!mobile&&name&&on===name);
+ const orderList=(Array.isArray(orders)?orders:[]).filter(o=>customerMatchesRecord(c,o));
+ const invoiceList=(Array.isArray(manualInvoicesCache)?manualInvoicesCache:[]).filter(o=>customerMatchesRecord(c,o));
+ const linked=new Set();
+ const invoices=invoiceList.map(inv=>{
+  const ref=String(inv.orderRef||inv.orderId||'');
+  const match=orderList.find(o=>!linked.has(String(o.id))&&((ref&&[String(o.id),String(o.orderId||''),String(o.orderRef||'')].includes(ref))||(inv.invoiceNumber&&String(o.invoiceNumber||o.invoiceNo||'')===String(inv.invoiceNumber))));
+  if(match)linked.add(String(match.id));
+  return {...inv,id:inv.id||inv.invoiceNumber||ref,_ledgerType:'manualInvoice',_linkedOrder:match||null};
+ });
+ const remaining=orderList.filter(o=>!linked.has(String(o.id))).map(o=>({...o,_ledgerType:'order'}));
+ return [...invoices,...remaining].sort((a,b)=>{
+  const dt=x=>{const v=x.invoiceDate||x.orderDate||x.createdAt||x.date;return v?.toDate?v.toDate().getTime():v?.seconds?v.seconds*1000:(new Date(v||0).getTime()||0)};
+  return dt(b)-dt(a);
  });
 }
 function renderCustomerDirectory(){
@@ -1054,9 +1068,23 @@ function renderCustomerDirectory(){
  $('customers').querySelectorAll('[data-customer]').forEach(b=>b.onclick=()=>showCustomerHistory(customers[Number(b.dataset.customer)]));
 }
 function showCustomerHistory(c){
- const list=customerOrders(c),total=list.reduce((a,o)=>a+Number(o.total||o.grandTotal||0),0);
- $('customerHistory').innerHTML=`<div class="order"><h2>Order History — ${esc(c.name||c.fullName||'Customer')}</h2><p><b>Total Orders:</b> ${list.length} &nbsp; <b>Total Purchase:</b> ₹${total.toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2})}</p>${list.length?list.map(o=>`<article class="order"><p><b>Order ID: <button class="secondary" data-invoice="${esc(o.id)}" style="color:#0755b8;text-decoration:underline;background:transparent;box-shadow:none;padding:0">${esc(o.id)}</button></b> · ${dateOf(o)?.toLocaleString('en-IN')||'Date unavailable'}</p><p>Items: ${esc((o.items||[]).map(x=>(x.name||x.productName||'Item')+' × '+(x.qty||x.quantity||1)).join(', '))}</p><p>Amount: ₹${esc(o.total||o.grandTotal||0)} · Payment: ${esc(o.paymentStatus||'Pending')} · Status: ${esc(o.status||'Pending')}</p></article>`).join(''):'<p>No matching orders found for this customer.</p>'}</div>`;
- $('customerHistory').querySelectorAll('[data-invoice]').forEach(b=>b.onclick=()=>openOrderInvoice(list.find(o=>o.id===b.dataset.invoice)));
+ const list=customerOrders(c),money=v=>{const n=Number(String(v??0).replace(/[^0-9.-]/g,''));return Number.isFinite(n)?n:0},fmt=v=>'₹'+money(v).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
+ const total=list.reduce((a,o)=>a+money(o.total??o.grandTotal??o.orderTotal??o.invoiceTotal??0),0);
+ const active=list.filter(o=>!dashboardCancelled(o));
+ const received=active.reduce((a,o)=>a+dashboardPaidAmount(o),0),outstanding=active.reduce((a,o)=>a+Math.max(0,money(o.total??o.grandTotal??o.orderTotal??o.invoiceTotal??0)-dashboardPaidAmount(o)),0);
+ const dateLabel=o=>{const d=dateOf(o)||dashboardDateValue(o.invoiceDate||o.orderDate||o.createdAt||o.date);return d?d.toLocaleDateString('en-IN'):'Date unavailable'};
+ const entries=list.map((o,i)=>{
+  const amount=money(o.total??o.grandTotal??o.orderTotal??o.invoiceTotal??0),cancelled=dashboardCancelled(o),paid=cancelled?0:dashboardPaidAmount(o),pending=cancelled?0:Math.max(0,amount-paid);
+  const source=o.orderSource||o.source||o.portal||o._linkedOrder?.orderSource||o._linkedOrder?.source||'Website';
+  const invoiceNo=o.invoiceNumber||o.invoiceNo||o._linkedOrder?.invoiceNumber||o._linkedOrder?.invoiceNo||'Invoice not generated';
+  const items=(o.items||[]).map(x=>(x.name||x.productName||'Item')+' × '+(x.qty||x.quantity||1)).join(', ');
+  const paymentRows=Array.isArray(o.paymentHistory)?o.paymentHistory:(Array.isArray(o.payments)?o.payments:[]);
+  const paymentText=paymentRows.length?paymentRows.map(x=>`${dateLabel({date:x.date||x.paidDate||x.createdAt})}: ${fmt(x.amount||x.paidAmount)} (${x.status||'Recorded'})`).join(' · '):(paid>0?`Verified received: ${fmt(paid)} · Date: ${o.paidDate||o.paymentDate||'Date not recorded'}`:'No verified payment recorded');
+  return `<tr><td>${i+1}</td><td>${esc(invoiceNo)}<br><small>${esc(o.id||o.orderId||'')}</small></td><td>${esc(dateLabel(o))}</td><td>${esc(source)}</td><td>${esc(items||'—')}</td><td>${fmt(amount)}</td><td>${fmt(paid)}</td><td>${fmt(pending)}</td><td>${cancelled?'CANCELLED':esc(o.paymentStatus|| (pending<=0?'Paid':'Pending'))}</td><td>${esc(o.status||o.invoiceStatus||'Active')}<br><small>${esc(paymentText)}</small></td><td>${o._ledgerType==='manualInvoice'?`<button type="button" class="secondary" data-ledger-manual="${esc(o.id)}">View Invoice</button>`:`<button type="button" class="secondary" data-ledger-order="${esc(o.id)}">View Invoice</button>`}</td></tr>`;
+ }).join('');
+ $('customerHistory').innerHTML=`<div class="order"><h2>Customer Ledger — ${esc(c.name||c.fullName||'Customer')}</h2><p><b>GSTIN:</b> ${esc(c.gstin||c.GSTIN||'Not provided')} &nbsp; <b>Mobile:</b> ${esc(c.mobile||c.phone||c.phoneNumber||'—')}</p><div class="stats" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px"><div class="order"><b>Total Records</b><h3>${list.length}</h3></div><div class="order"><b>Invoice / Order Value</b><h3>${fmt(total)}</h3></div><div class="order"><b>Verified Received</b><h3>${fmt(received)}</h3></div><div class="order"><b>Pending Balance</b><h3>${fmt(outstanding)}</h3></div></div><p><small>Cancelled invoices remain visible in the ledger but are excluded from outstanding balance. Amount is treated as received only when payment is recorded/verified.</small></p><div style="overflow:auto"><table><thead><tr><th>SN</th><th>Invoice / Order No.</th><th>Date</th><th>Source</th><th>Items</th><th>Invoice Amount</th><th>Received</th><th>Pending</th><th>Payment Status</th><th>Order / Payment History</th><th>Action</th></tr></thead><tbody>${entries||'<tr><td colspan="11">No invoice or order records found for this customer.</td></tr>'}</tbody></table></div></div>`;
+ $('customerHistory').querySelectorAll('[data-ledger-order]').forEach(b=>b.onclick=()=>{const o=(orders||[]).find(x=>String(x.id)===b.dataset.ledgerOrder);if(o)openOrderInvoice(o);});
+ $('customerHistory').querySelectorAll('[data-ledger-manual]').forEach(b=>b.onclick=()=>{const o=(manualInvoicesCache||[]).find(x=>String(x.id)===b.dataset.ledgerManual);if(o)printManualInvoice(o);});
 }
 async function openOrderInvoice(o,invoiceType='GST Tax Invoice'){
  if(!o)return;
@@ -1884,6 +1912,7 @@ table.items td.amount {
    <div><strong>Work Address</strong><span>:</span><span>Gandhi Nagar, Telibagh, Lucknow, U.P. </span></div>
    <div><strong>Contact</strong><span>:</span><span>7800051151</span></div>
    <div><strong>Email</strong><span>:</span><span>brahmrajtraders@gmail.com</span></div>
+   <div><strong>Seller GSTIN</strong><span>:</span><span>09JCMPK6538N1ZK</span></div>
   </div></div>
   <div class="panel"><h3 class="panel-title">INVOICE INFORMATION</h3><div class="invoice-grid">
    <div><strong>Order No.</strong><span>:</span><span>${esc(orderId)}</span></div>
