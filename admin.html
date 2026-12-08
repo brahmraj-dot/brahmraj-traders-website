@@ -1196,10 +1196,28 @@ function customerOrders(c){
  });
 }
 function renderCustomerDirectory(){
- $('customers').innerHTML=`<p><b>Registered customers:</b> ${customers.length}</p><div class="toolbar"><input id="customerSearch" placeholder="Search name / mobile / email / city"></div><div style="overflow:auto"><table><thead><tr><th>Name</th><th>Mobile Number</th><th>Email ID</th><th>City</th><th>Complete Delivery Address</th></tr></thead><tbody>${customers.map((c,i)=>{const address=c.deliveryAddress||c.address||c.addressLine||c.streetAddress||c.houseAddress||'';const city=c.city||'';const state=c.state||'';const pin=c.pincode||c.pinCode||c.zip||'';const landmark=c.landmark||'';const full=[address,city,state,pin,landmark].filter(Boolean).join(', ');return `<tr><td><button class="secondary" style="color:#0755b8;text-decoration:underline;background:transparent;box-shadow:none;padding:2px" data-customer="${i}">${esc(c.name||c.fullName||'—')}</button></td><td>${esc(c.mobile||c.phone||c.phoneNumber||'—')}</td><td>${esc(c.email||'—')}</td><td>${esc(city||'—')}</td><td style="min-width:260px;white-space:normal">${esc(full||'Address not provided')}</td></tr>`}).join('')}</tbody></table></div><div id="customerHistory" style="margin-top:18px"></div>`;
+ $('customers').innerHTML=`<p><b>Registered customers:</b> ${customers.length}</p><div class="toolbar"><input id="customerSearch" placeholder="Search name / mobile / email / city / state"></div><div style="overflow:auto"><table><thead><tr><th>Name</th><th>Mobile Number</th><th>Email ID</th><th>City</th><th>State</th><th>Complete Delivery Address</th><th>Action</th></tr></thead><tbody>${customers.map((c,i)=>{const address=c.deliveryAddress||c.address||c.addressLine||c.streetAddress||c.houseAddress||'';const city=c.city||'';const state=c.state||'';const pin=c.pincode||c.pinCode||c.zip||'';const landmark=c.landmark||'';const full=[address,city,state,pin,landmark].filter(Boolean).join(', ');return `<tr><td><button class="secondary" style="color:#0755b8;text-decoration:underline;background:transparent;box-shadow:none;padding:2px" data-customer="${i}">${esc(c.name||c.fullName||'—')}</button></td><td>${esc(c.mobile||c.phone||c.phoneNumber||'—')}</td><td>${esc(c.email||'—')}</td><td>${esc(city||'—')}</td><td style="min-width:150px"><input type="text" data-customer-state="${i}" value="${esc(state)}" placeholder="Enter state" style="width:135px"></td><td style="min-width:260px;white-space:normal">${esc(full||'Address not provided')}</td><td><button type="button" class="secondary" data-save-customer-state="${i}">Save State</button></td></tr>`}).join('')}</tbody></table></div><div id="customerHistory" style="margin-top:18px"></div>`;
  const search=$('customerSearch');
  search.oninput=()=>{const q=search.value.toLowerCase();$('customers').querySelectorAll('tbody tr').forEach((tr,i)=>{const c=customers[i];const hay=[c.name,c.fullName,c.mobile,c.phone,c.phoneNumber,c.email,c.city,c.deliveryAddress,c.address,c.addressLine,c.streetAddress,c.houseAddress,c.state,c.pincode,c.pinCode,c.landmark].join(' ').toLowerCase();tr.style.display=hay.includes(q)?'':'none';});};
  $('customers').querySelectorAll('[data-customer]').forEach(b=>b.onclick=()=>showCustomerHistory(customers[Number(b.dataset.customer)]));
+ $('customers').querySelectorAll('[data-save-customer-state]').forEach(b=>b.onclick=async()=>{
+  const i=Number(b.dataset.saveCustomerState),c=customers[i],state=$('customers').querySelector(`[data-customer-state="${i}"]`)?.value.trim()||'';
+  if(!c?.id){alert('Customer record ID not found.');return;}
+  b.disabled=true;b.textContent='Saving...';
+  try{
+   await db.collection('customers').doc(c.id).update({state,updatedAt:firebase.firestore.FieldValue.serverTimestamp()});
+   c.state=state;
+   const tasks=[];
+   (Array.isArray(manualInvoicesCache)?manualInvoicesCache:[]).filter(x=>customerMatchesRecord(c,x)).forEach(x=>{if(x.id)tasks.push(db.collection('manualInvoices').doc(x.id).update({state,customerState:state}));});
+   (Array.isArray(orders)?orders:[]).filter(x=>customerMatchesRecord(c,x)).forEach(x=>{if(x.id)tasks.push(db.collection('orders').doc(x.id).update({state,customerState:state}));});
+   const results=await Promise.allSettled(tasks);
+   const failed=results.filter(x=>x.status==='rejected').length;
+   b.textContent='Saved';b.disabled=false;
+   if(failed)alert(`Customer State saved. ${failed} linked invoice/order record(s) could not be updated; check Firestore permissions.`);
+   else alert('Customer State saved successfully. Linked invoice/order records were also updated for GST calculation.');
+   renderCustomerDirectory();
+  }catch(e){b.disabled=false;b.textContent='Save State';alert('State save failed: '+e.message);}
+ });
 }
 function showCustomerHistory(c){
  // Open the selected customer's ledger as the only visible Customer Management content.
@@ -1690,20 +1708,17 @@ function updateDashboardInvoiceValue(){refreshDashboardMetrics();}
 
 function resolveInvoiceSupplyState(record){
  const known=String(record?.customerState||record?.shippingState||record?.state||record?.placeOfSupply||'').trim();
- const address=String(record?.customerAddress||record?.deliveryAddress||record?.address||'');
+ const address=String(record?.customerAddress||record?.deliveryAddress||record?.address||'').toLowerCase();
  const stateNames=['Andhra Pradesh','Arunachal Pradesh','Assam','Bihar','Chhattisgarh','Goa','Gujarat','Haryana','Himachal Pradesh','Jharkhand','Karnataka','Kerala','Madhya Pradesh','Maharashtra','Manipur','Meghalaya','Mizoram','Nagaland','Odisha','Punjab','Rajasthan','Sikkim','Tamil Nadu','Telangana','Tripura','Uttar Pradesh','Uttarakhand','West Bengal','Delhi','Jammu and Kashmir','Ladakh','Puducherry','Chandigarh'];
  let state=known;
- if(!state){
-  const found=stateNames.find(n=>new RegExp('(^|[,\\\\s])'+n.replace(/[.*+?^${}()|[\\\\]\\\\]/g,'\\\\$&')+'([,\\\\s]|$)','i').test(address));
-  if(found)state=found;
- }
+ if(!state)state=stateNames.find(n=>address.includes(n.toLowerCase()))||'';
  if(!state){
   state=prompt('Customer ka Place of Supply / State enter karein (example: Uttar Pradesh, Maharashtra ya State Code 09):','');
   if(state===null||!String(state).trim())return null;
  }
- const clean=String(state).trim().toLowerCase().replace(/[._-]/g,' ').replace(/\\\\s+/g,' ');
- const up=['uttar pradesh','up','09','09 uttar pradesh'].includes(clean)||clean.startsWith('uttar pradesh ');
- return {state:String(state).trim(),intra:up};
+ const clean=String(state).trim().toLowerCase().replace(/[._-]/g,' ').replace(/\s+/g,' ');
+ const intra=['uttar pradesh','up','09','09 uttar pradesh'].includes(clean)||clean.startsWith('uttar pradesh ');
+ return {state:String(state).trim(),intra};
 }
 function printManualInvoice(doc){
  const items=doc.items||[];
@@ -1713,6 +1728,8 @@ function printManualInvoice(doc){
  const fmt=v=>'₹'+manualMoney(v).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
  const isGST=doc.billType==='GST Tax Invoice';
  const isCancelled=isManualInvoiceCancelled(doc);
+ const supply=isGST?resolveInvoiceSupplyState(doc):{state:'',intra:true};
+ if(!supply)return;
  const w=window.open('','_blank');
  if(!w){alert('Invoice खोलने के लिए pop-up allow करें।');return;}
  const lineMath=x=>{
@@ -1721,7 +1738,6 @@ function printManualInvoice(doc){
   const gst=manualMoney(x.gstAmount??(rate>0?amount*rate/(100+rate):0));
   return {amount,gst,taxable:manualMoney(x.taxableValue??(amount-gst))};
  };
- const supply=resolveInvoiceSupplyState(doc);if(!supply)return;
  const intra=supply.intra;
  const gstTotal=items.reduce((s,x)=>s+lineMath(x).gst,0);
  const taxable=items.reduce((s,x)=>s+lineMath(x).taxable,0);
