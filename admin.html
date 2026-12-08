@@ -845,7 +845,20 @@ section.card.dashboard-card > .dashboard-stat-group:first-of-type > .stats > .bu
 async function loadProducts(){const r=await fetch('products.html',{cache:'no-store'});if(!r.ok)throw Error('products.html file not found');const doc=new DOMParser().parseFromString(await r.text(),'text/html');products=[...doc.querySelectorAll('.product-item')].map(e=>({name:e.dataset.name||'',category:e.dataset.category||'',type:e.dataset.productType||'',description:e.dataset.description||'',specs:(e.dataset.specs||'').split('|').filter(Boolean),compatibility:e.dataset.compatibility||'',mrp:e.dataset.mrp||'',offer:e.dataset.offerPrice||'',hsn:e.dataset.hsn||'',purchasePrice:'',image:e.querySelector('img')?.getAttribute('src')||''})).filter(p=>p.name);const [ps,ds]=await Promise.all([db.collection('productPrices').get(),db.collection('productDetails').get()]);ps.forEach(d=>{const v=d.data(),p=products.find(x=>x.name===v.productName);if(p){p.mrp=v.mrp??p.mrp;p.offer=v.offerPrice??p.offer;p.purchasePrice=v.purchasePrice??p.purchasePrice;}});ds.forEach(d=>{const v=d.data(),p=products.find(x=>x.name===v.originalName||x.name===v.name);if(p)Object.assign(p,{name:v.name??p.name,category:v.category??p.category,description:v.description??p.description,specs:v.specs??p.specs,compatibility:v.compatibility??p.compatibility,image:v.image??p.image});});renderProducts();}
 function renderProducts(){const q=$('productSearch').value.toLowerCase();$('products').innerHTML=products.filter(p=>(p.name+' '+p.category+' '+p.type).toLowerCase().includes(q)).map(p=>{let id=pid(p.name);return `<article class="product"><img src="${esc(p.image)}" alt="${esc(p.name)}"><div><div class="pname">${esc(p.name)}</div><div class="meta">${esc(p.category)} · ${esc(p.type)}</div><p class="price-summary"><span class="price-item price-mrp"><strong>MRP:</strong> ₹${esc(p.mrp)}</span><span class="price-separator">|</span><span class="price-item price-purchase"><strong>Purchase Amount:</strong> ${p.purchasePrice!==''&&p.purchasePrice!=null?'₹'+esc(p.purchasePrice):'Not Set'}</span><span class="price-separator">|</span><span class="price-item price-offer"><strong>Offer Price:</strong> ${p.offer?'₹'+esc(p.offer):'Price on Request'}</span></p><div class="meta">${esc(p.description)}</div></div><div><button data-edit="${esc(id)}">Edit Details</button></div><div class="edit" id="edit-${esc(id)}"><div class="fields"><label>Product Name<input id="name-${id}" value="${esc(p.name)}"></label><label>Category<input id="cat-${id}" value="${esc(p.category)}"></label><label>Product Type<input id="type-${id}" value="${esc(p.type)}"></label><label>MRP<input id="mrp-${id}" value="${esc(p.mrp)}"></label><label>Purchase Price (Admin Only)<input type="number" min="0" step="0.01" id="purchase-${id}" value="${esc(p.purchasePrice||'')}"></label><label>Offer Price<input id="offer-${id}" value="${esc(p.offer)}"></label><label>Main Photo URL<input id="image-${id}" value="${esc(p.image)}"></label><label style="grid-column:1/-1">Description<textarea id="desc-${id}">${esc(p.description)}</textarea></label><label style="grid-column:1/-1">Specifications (one per line)<textarea id="specs-${id}">${esc(p.specs.join('\n'))}</textarea></label><label style="grid-column:1/-1">Printer Compatibility<textarea id="compat-${id}">${esc(p.compatibility)}</textarea></label></div><p><button data-save="${esc(id)}">Save All Changes</button> <button class="secondary" data-cancel="${esc(id)}">Cancel</button><span id="msg-${esc(id)}" class="status"></span></p></div></article>`}).join('')||'<p>No products found.</p>';
 $('products').querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=> $('edit-'+b.dataset.edit).classList.toggle('open'));$('products').querySelectorAll('[data-cancel]').forEach(b=>b.onclick=()=> $('edit-'+b.dataset.cancel).classList.remove('open'));$('products').querySelectorAll('[data-save]').forEach(b=>b.onclick=async()=>{const id=b.dataset.save,p=products.find(x=>pid(x.name)===id);if(!p)return;const name=$('name-'+id).value.trim(),mrp=$('mrp-'+id).value.trim(),offer=$('offer-'+id).value.trim(),purchase=$('purchase-'+id).value.trim();if(!name||!/^[0-9]+(\.[0-9]{1,2})?$/.test(mrp)|| (offer&&!/^[0-9]+(\.[0-9]{1,2})?$/.test(offer))||(purchase&&!/^[0-9]+(\.[0-9]{1,2})?$/.test(purchase))){say('msg-'+id,'Name, MRP or Offer Price is invalid.',true);return;}b.disabled=true;try{await db.collection('productPrices').doc(pid(p.name)).set({productName:name,mrp,offerPrice:offer,purchasePrice:purchase,updatedAt:firebase.firestore.FieldValue.serverTimestamp(),updatedBy:auth.currentUser.uid},{merge:true});await db.collection('productDetails').doc(pid(p.name)).set({originalName:p.name,name,category:$('cat-'+id).value.trim(),productType:$('type-'+id).value.trim(),description:$('desc-'+id).value.trim(),specs:$('specs-'+id).value.split('\n').map(x=>x.trim()).filter(Boolean),compatibility:$('compat-'+id).value.trim(),image:$('image-'+id).value.trim(),updatedAt:firebase.firestore.FieldValue.serverTimestamp(),updatedBy:auth.currentUser.uid},{merge:true});p.name=name;p.mrp=mrp;p.offer=offer;p.purchasePrice=purchase;p.category=$('cat-'+id).value.trim();p.description=$('desc-'+id).value.trim();p.image=$('image-'+id).value.trim();p.specs=$('specs-'+id).value.split('\n').filter(Boolean);p.compatibility=$('compat-'+id).value.trim();renderProducts();toast('✓ Product details and prices saved successfully. Customer website will show the updated details after refresh.');const savedEdit=$('edit-'+pid(name));if(savedEdit)savedEdit.classList.add('open'); }catch(e){say('msg-'+id,'Save failed: '+e.message,true);toast('Save failed: '+e.message,true);}finally{b.disabled=false;}});}
-function dateOf(o){let d=o.createdAt?.toDate?o.createdAt.toDate():o.createdAt?.seconds?new Date(o.createdAt.seconds*1000):null;return d;}
+function dateOf(o){
+ const raw=o?.createdAt??o?.orderDate??o?.invoiceDate??o?.date??o?.createdOn??null;
+ if(!raw)return null;
+ if(typeof raw.toDate==='function')return raw.toDate();
+ if(typeof raw==='object'&&raw.seconds)return new Date(raw.seconds*1000);
+ if(raw instanceof Date)return raw;
+ if(typeof raw==='number')return new Date(raw<1e12?raw*1000:raw);
+ if(typeof raw==='string'){
+  const m=raw.trim().match(/^(\\d{4})-(\\d{2})-(\\d{2})$/);
+  if(m)return new Date(Number(m[1]),Number(m[2])-1,Number(m[3]),12,0,0);
+  const d=new Date(raw);return Number.isNaN(d.getTime())?null:d;
+ }
+ return null;
+}
 
 function normalizeOrderSource(value,fallback='manual'){
  const raw=String(value||'').trim().toLowerCase().replace(/[_-]+/g,' ');
@@ -995,8 +1008,21 @@ function refreshDashboardMetrics(){
 async function loadOrders(){const s=await db.collection('orders').orderBy('createdAt','desc').get();orders=s.docs.map(d=>({id:d.id,...d.data()}));renderOrderPortalCards();refreshDashboardMetrics();renderOrders();renderBillingQueue();const revenue=orders.filter(o=>dashboardPaid(o)).reduce((a,o)=>a+dashboardMoney(o),0);$('reports').innerHTML=`<p><b>Total orders:</b> ${$('totalOrders')?.textContent||0} &nbsp; <b>Today's orders:</b> ${$('todayOrders')?.textContent||0}</p><p><b>Total invoice value:</b> ${$('totalInvoiceValue')?.textContent||'₹0.00'}</p><p><b>Today's order amount:</b> ${$('todayOrderAmount')?.textContent||'₹0.00'}</p><p><b>Verified paid order value:</b> ₹${revenue.toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2})}</p>`;}
 
 function renderOrders(){
- const q=$('orderSearch').value.toLowerCase(),todayKey=new Date().toDateString(),display=portalDisplayOrders();
- const visible=display.filter(o=>{const d=dateOf(o),st=String(o.status||o.invoiceStatus||'Pending').trim().toLowerCase();const isCancelled=['cancelled','canceled','void','voided'].includes(st);const isCompleted=['delivered','completed'].includes(st);const isPending=!isCancelled&&!isCompleted&&['pending','confirmed','processing','shipped',''].includes(st);const match=o._invoiceOnly?orderFilter==='all':(orderFilter==='all'||(orderFilter==='today'&&d&&d.toDateString()===todayKey)||(orderFilter==='pending'&&isPending)||(orderFilter==='completed'&&isCompleted)||(orderFilter==='cancelled'&&isCancelled));return match&&(orderSourceFilter==='all'||orderSourceKey(o)===orderSourceFilter)&&(o.id+' '+(o.invoiceNumber||'')+' '+(o.customerName||'')+' '+(o.customerMobile||'')+' '+(o.orderSource||o.source||o.portal||'')).toLowerCase().includes(q)});
+ const q=($('orderSearch')?.value||'').toLowerCase(),now=new Date(),todayKey=now.toDateString(),display=portalDisplayOrders();
+ const visible=display.filter(o=>{
+  const d=dateOf(o),cancelled=dashboardCancelled(o),paid=dashboardPaid(o);
+  const todayMatch=!!d&&d.toDateString()===todayKey&&!cancelled&&(!!o._invoiceOnly||orderSourceKey(o)==='website');
+  const pendingMatch=!cancelled&&!paid;
+  const completedMatch=!cancelled&&paid;
+  const match=orderFilter==='all'||
+   (orderFilter==='today'&&todayMatch)||
+   (orderFilter==='pending'&&pendingMatch)||
+   (orderFilter==='completed'&&completedMatch)||
+   (orderFilter==='cancelled'&&cancelled);
+  const sourceMatch=orderSourceFilter==='all'||orderSourceKey(o)===orderSourceFilter;
+  const searchable=[o.id,o.invoiceNumber,o.invoiceNo,o.customerName,o.customerMobile,o.customerEmail,o.orderSource,o.source,o.portal].join(' ').toLowerCase();
+  return match&&sourceMatch&&searchable.includes(q);
+ });
  $('orders').innerHTML=visible.map(o=>o._invoiceOnly?`<article class="order"><b>Invoice: <button class="secondary" data-open-portal-invoice="${esc(o.invoiceRecordId)}" style="color:#0755b8;text-decoration:underline;background:transparent;box-shadow:none;padding:0">${esc(o.invoiceNumber)}</button></b><p>${esc(o.customerName)} · ${esc(o.customerMobile)}</p><p>Source: ${esc(o.orderSource)} · Date: ${dateOf(o)?.toLocaleDateString('en-IN')||'Date unavailable'}</p><p>Items: ${esc((o.items||[]).map(x=>x.name+' × '+x.qty).join(', '))}</p><p>Total: ₹${esc(o.total)} · Invoice Status: ${esc(o.invoiceStatus|| (o.status==='Cancelled'?'CANCELLED':'ACTIVE'))}</p><button type="button" class="secondary" data-open-portal-invoice="${esc(o.invoiceRecordId)}">View Invoice</button></article>`:`<article class="order"><b>Order ID: <button class="secondary" data-order-invoice="${esc(o.id)}" style="color:#0755b8;text-decoration:underline;background:transparent;box-shadow:none;padding:0">${esc(o.id)}</button></b><p>${esc(o.customerName)} · ${esc(o.customerMobile)} · ${esc(o.customerEmail)}</p><p>Address: ${esc([o.deliveryAddress,o.city,o.state,o.pincode,o.landmark].filter(Boolean).join(', '))}</p><p>Items: ${esc((o.items||[]).map(x=>x.name+' × '+x.qty).join(', '))}</p><p>Total: ₹${esc(o.total||0)} · Payment: ${esc(o.paymentStatus||'Pending')} · ${dateOf(o)?.toLocaleString('en-IN')||'Date unavailable'}</p><p>UTR: ${esc(o.utr||o.transactionId||'Not submitted')}</p><div class="fields"><label>Order Status<select id="os-${esc(o.id)}">${['Pending','Confirmed','Processing','Shipped','Delivered','Cancelled'].map(x=>`<option ${x===(o.status||'Pending')?'selected':''}>${x}</option>`).join('')}</select></label><label>Payment Status<select id="pay-${esc(o.id)}">${['Pending','Paid','Failed'].map(x=>`<option ${x===(o.paymentStatus||'Pending')?'selected':''}>${x}</option>`).join('')}</select></label></div><p><button data-order="${esc(o.id)}">Save Order Status</button><span id="om-${esc(o.id)}" class="status"></span></p></article>`).join('')||'<p>No matching orders.</p>';
  $('orders').querySelectorAll('[data-open-portal-invoice]').forEach(b=>b.onclick=()=>{const d=manualInvoicesCache.find(x=>x.id===b.dataset.openPortalInvoice);if(d)printManualInvoice(d)});
  $('orders').querySelectorAll('[data-order-invoice]').forEach(b=>b.onclick=()=>openOrderInvoice(orders.find(o=>o.id===b.dataset.orderInvoice)));
@@ -1226,7 +1252,7 @@ async function openOrderInvoice(o,invoiceType='GST Tax Invoice'){
  const items=(o.items||[]).map(x=>{const qty=Number(x.qty||x.quantity||1)||1;const unit=money(x.price??x.offerPrice??x.unitPrice??x.amount??0);const amount=money(x.total??x.subtotal??(unit*qty));const includedGst=amount*18/118;return {name:x.name||x.productName||'Item',qty,unit,amount,mrp:money(x.mrp??x.listPrice??x.mrpPrice??0),gst:includedGst};});
  const grand=money(o.total??o.orderTotal??o.grandTotal??items.reduce((a,x)=>a+x.amount,0));
  const gstTotal=items.reduce((a,x)=>a+x.gst,0);
- const state=String(o.state||'').trim().toLowerCase();const intra=!state||state==='uttar pradesh'||state==='up';
+ const supply=resolveInvoiceSupplyState(o);if(!supply)return;const intra=supply.intra;
  const amountWords=n=>{const a=['','One','Two','Three','Four','Five','Six','Seven','Eight','Nine','Ten','Eleven','Twelve','Thirteen','Fourteen','Fifteen','Sixteen','Seventeen','Eighteen','Nineteen'];const b=['','','Twenty','Thirty','Forty','Fifty','Sixty','Seventy','Eighty','Ninety'];const under=x=>x<20?a[x]:b[Math.floor(x/10)]+(x%10?' '+a[x%10]:'');const chunk=x=>{let out='';if(x>=100){out+=a[Math.floor(x/100)]+' Hundred ';x%=100;}return out+under(x);};let x=Math.round(n),out='';if(x>=10000000){out+=chunk(Math.floor(x/10000000))+' Crore ';x%=10000000;}if(x>=100000){out+=chunk(Math.floor(x/100000))+' Lakh ';x%=100000;}if(x>=1000){out+=chunk(Math.floor(x/1000))+' Thousand ';x%=1000;}if(x)out+=chunk(x);return (out.trim()||'Zero')+' Rupees Only';};
  const rows=items.map((x,i)=>`<tr><td>${esc(x.sn||'')}</td><td>${esc(x.name)}</td><td>${x.qty}</td><td>${x.mrp?fmt(x.mrp):'—'}</td><td>${fmt(x.unit)}</td><td>${fmt(x.gst)}</td><td>${fmt(x.amount)}</td></tr>`).join('');
  const w=window.open('','_blank');if(!w){alert('Please allow pop-ups to view invoice.');return;}
@@ -1661,6 +1687,24 @@ function updateBusinessBannerValues(){
 
 function updateDashboardInvoiceValue(){refreshDashboardMetrics();}
 
+
+function resolveInvoiceSupplyState(record){
+ const known=String(record?.customerState||record?.shippingState||record?.state||record?.placeOfSupply||'').trim();
+ const address=String(record?.customerAddress||record?.deliveryAddress||record?.address||'');
+ const stateNames=['Andhra Pradesh','Arunachal Pradesh','Assam','Bihar','Chhattisgarh','Goa','Gujarat','Haryana','Himachal Pradesh','Jharkhand','Karnataka','Kerala','Madhya Pradesh','Maharashtra','Manipur','Meghalaya','Mizoram','Nagaland','Odisha','Punjab','Rajasthan','Sikkim','Tamil Nadu','Telangana','Tripura','Uttar Pradesh','Uttarakhand','West Bengal','Delhi','Jammu and Kashmir','Ladakh','Puducherry','Chandigarh'];
+ let state=known;
+ if(!state){
+  const found=stateNames.find(n=>new RegExp('(^|[,\\\\s])'+n.replace(/[.*+?^${}()|[\\\\]\\\\]/g,'\\\\$&')+'([,\\\\s]|$)','i').test(address));
+  if(found)state=found;
+ }
+ if(!state){
+  state=prompt('Customer ka Place of Supply / State enter karein (example: Uttar Pradesh, Maharashtra ya State Code 09):','');
+  if(state===null||!String(state).trim())return null;
+ }
+ const clean=String(state).trim().toLowerCase().replace(/[._-]/g,' ').replace(/\\\\s+/g,' ');
+ const up=['uttar pradesh','up','09','09 uttar pradesh'].includes(clean)||clean.startsWith('uttar pradesh ');
+ return {state:String(state).trim(),intra:up};
+}
 function printManualInvoice(doc){
  const items=doc.items||[];
  const rawTotal=manualMoney(items.reduce((s,x)=>s+manualMoney(x.amount),0));
@@ -1677,9 +1721,11 @@ function printManualInvoice(doc){
   const gst=manualMoney(x.gstAmount??(rate>0?amount*rate/(100+rate):0));
   return {amount,gst,taxable:manualMoney(x.taxableValue??(amount-gst))};
  };
+ const supply=resolveInvoiceSupplyState(doc);if(!supply)return;
+ const intra=supply.intra;
  const gstTotal=items.reduce((s,x)=>s+lineMath(x).gst,0);
  const taxable=items.reduce((s,x)=>s+lineMath(x).taxable,0);
- const cgst=gstTotal/2,sgst=gstTotal/2;
+ const cgst=intra?gstTotal/2:0,sgst=intra?gstTotal/2:0,igst=intra?0:gstTotal;
  const rows=items.map((x,i)=>{
   const m=lineMath(x),qty=manualMoney(x.qty||0),rate=Number(x.gstRate??18);
   const unitExcl=qty>0?m.taxable/qty:0;
@@ -2049,8 +2095,7 @@ table.items td.amount {
   </div>
   <div class="panel summary"><h3 class="panel-title">ORDER SUMMARY</h3><div class="summary-lines">
    <div class="sumline"><span>Taxable Value</span><b>${fmt(taxable)}</b></div>
-   <div class="sumline"><span>CGST</span><b>${fmt(cgst)}</b></div>
-   <div class="sumline"><span>SGST</span><b>${fmt(sgst)}</b></div>
+   ${intra?`<div class="sumline"><span>CGST 9%</span><b>${fmt(cgst)}</b></div><div class="sumline"><span>SGST 9%</span><b>${fmt(sgst)}</b></div>`:`<div class="sumline"><span>IGST 18%</span><b>${fmt(igst)}</b></div>`}
    <div class="sumline"><span>Round Off</span><b>${roundOff<0?'− ':''}${fmt(Math.abs(roundOff))}</b></div>
    <div class="sumline grand"><span>Total Amount</span><b>${fmt(total)}</b></div>
   </div></div>
@@ -2302,39 +2347,46 @@ document.querySelectorAll('#orderPortalCards [data-order-source]').forEach(b=>b.
 $('orderCrumbDashboard')?.addEventListener('click',()=>{
  orderSourceFilter='all';updateOrderBreadcrumb();renderOrderPortalCards();openAdminSection('dashboard');
 });
-// Dashboard card routing: capture clicks before any legacy card handlers.
+// Dashboard card routing: each card opens only its matching section/filter.
 document.addEventListener('click',event=>{
- const card=event.target.closest('[data-stat]');
+ const card=event.target.closest('button[data-stat]');
  if(!card)return;
  const key=card.dataset.stat;
- const routes={
-  allOrders:{section:'orders',filter:'all'},
-  todayOrders:{section:'orders',filter:'today'},
-  pendingOrders:{section:'orders',filter:'pending'},
-  completedOrders:{section:'orders',filter:'completed'},
-  cancelledOrders:{section:'orders',filter:'cancelled'},
-  allOrderValue:{section:'orders',filter:'all',metric:'amount'},
-  todayOrderAmount:{section:'orders',filter:'today',metric:'amount'}
+ const orderRoutes={
+  allOrders:{filter:'all',metric:'qty'},
+  todayOrders:{filter:'today',metric:'qty'},
+  pendingOrders:{filter:'pending',metric:'qty'},
+  completedOrders:{filter:'completed',metric:'qty'},
+  cancelledOrders:{filter:'cancelled',metric:'qty'},
+  todayOrderAmount:{filter:'today',metric:'amount'}
  };
- if(routes[key]){
+ if(orderRoutes[key]){
   event.preventDefault();event.stopPropagation();event.stopImmediatePropagation();
-  const route=routes[key];
-  orderFilter=route.filter;orderPortalMetric=route.metric||'qty';orderSourceFilter='all';
-  const search=$('orderSearch');if(search)search.value='';
-  updateOrderBreadcrumb();openAdminSection('orders');renderOrderPortalCards();renderOrders();
+  orderFilter=orderRoutes[key].filter;
+  orderPortalMetric=orderRoutes[key].metric;
+  orderSourceFilter='all';
+  if($('orderSearch'))$('orderSearch').value='';
+  updateOrderBreadcrumb();
+  renderOrderPortalCards();
+  openAdminSection('orders');
+  renderOrders();
   return;
  }
+ event.preventDefault();event.stopPropagation();event.stopImmediatePropagation();
  if(key==='totalInvoiceValue'){
-  event.preventDefault();event.stopPropagation();event.stopImmediatePropagation();
-  openAdminSection('invoiceOptions');$('invoiceOptionDetails').hidden=true;$('invoiceOptionDetails').innerHTML='';$('invoiceOptionGrid').hidden=false;
- }else if(key==='businessReports'){
-  event.preventDefault();event.stopPropagation();event.stopImmediatePropagation();openAdminSection('reports');
- }else if(key==='customerDirectory'){
-  event.preventDefault();event.stopPropagation();event.stopImmediatePropagation();openAdminSection('customers');
- }else if(key==='productInventory'){
-  event.preventDefault();event.stopPropagation();event.stopImmediatePropagation();$('productSearch').value='';renderProducts();openAdminSection('products');
- }else if(key==='paymentTransactions'||key==='pendingOrderPayment'){
-  event.preventDefault();event.stopPropagation();event.stopImmediatePropagation();openAdminSection('paymentSubmissions');
+  openAdminSection('invoiceOptions');
+  if($('invoiceOptionDetails')){$('invoiceOptionDetails').hidden=true;$('invoiceOptionDetails').innerHTML='';}
+  if($('invoiceOptionGrid'))$('invoiceOptionGrid').hidden=false;
+  return;
+ }
+ if(key==='businessReports'){openAdminSection('reports');return;}
+ if(key==='customerDirectory'){openAdminSection('customers');return;}
+ if(key==='productInventory'){
+  if($('productSearch'))$('productSearch').value='';
+  renderProducts();openAdminSection('products');return;
+ }
+ if(key==='paymentTransactions'||key==='pendingOrderPayment'){
+  openAdminSection('paymentSubmissions');loadPaymentSubmissions();return;
  }
 },true);
 async function openInvoiceOption(kind){
